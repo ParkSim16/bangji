@@ -84,6 +84,9 @@
   .btn.sm:active{box-shadow:0 2px 0 #1d3f80}
   #pause h2{font-size:clamp(40px,9vw,72px);margin:0 0 6px}
   .menuBtns{display:flex;flex-direction:column;align-items:center}
+  .card.rules{color:#fff}
+  .card.rules .pts{display:inline-flex;align-items:center;margin-right:14px;white-space:nowrap}
+  .card.rules .chk{width:1.9em;height:1.9em;margin:-4px 4px -4px 0;border-radius:50%;background:radial-gradient(circle at 50% 40%,#9b6be0,#3a1a6e);object-fit:cover}
   #board{z-index:12}
   .boardList{width:min(460px,92vw);max-height:56vh;overflow-y:auto;padding:8px 10px;margin-bottom:12px}
   .boardRow{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px}
@@ -180,15 +183,12 @@
 <div class="overlay on" id="menu">
   <h1>綁雞咕咕樂</h1>
   <div class="sub txt">農場大逃亡！快把亂跑的雞通通綁起來～</div>
-  <div class="card">
-    🎮 取好<b>名字</b>、選一個<b>角色</b>（只有外觀不同），按「開始綁雞！」<br>
-    🏃 <b>移動</b>：電腦 WASD／方向鍵；手機在左半邊拖曳<br>
-    🐔 <b>碰到雞</b>就綁起來，也能用<b>套索</b>遠距離綁<br>
-    🎯 <b>套索</b>：電腦用滑鼠瞄準，左鍵或空白鍵甩出；手機在右半邊按住拖曳、放開甩出（輕點＝往前甩）<br>
-    ⬇️ 雞頭上的<b>黃色箭頭</b>＝會套到的那隻；被樹叢、木箱擋住套不到；腳下光圈變灰＝冷卻中<br>
-    💯 白雞 <b>1 分</b>、🖤 烏骨雞 <b>2 分</b>、🌟 金雞 <b>3 分</b>（越值錢跑越快）<br>
-    ⏱ 限時 <b>60 秒</b>，分數會自動上傳 <b>🏆 排行榜</b><br>
-    ⏸ 畫面上方的按鈕或 P／Esc 可暫停，也能在暫停時開關音樂
+  <div class="card rules">
+    電腦：WASD 移動，滑鼠瞄準，左鍵或空白鍵甩套索<br>
+    手機：左邊拖曳移動，右邊拖曳瞄準，放開甩套索<br>
+    碰到雞就能綁住，或用套索綁黃色箭頭指的那隻<br>
+    <span class="pts"><img class="chk" data-type="white" alt="">白雞 1 分</span><span class="pts"><img class="chk" data-type="black" alt="">烏骨雞 2 分</span><span class="pts"><img class="chk" data-type="gold" alt="">金雞 3 分</span><br>
+    60 秒內綁越多分越高，成績會上傳排行榜
   </div>
   <div class="nameRow txt"><label for="playerName">玩家名稱</label><input id="playerName" maxlength="10" placeholder="輸入你的名字" autocomplete="off"></div>
   <div class="charRow">
@@ -229,7 +229,8 @@
   <button class="btn sm" id="restartBtn">重新開始</button>
   <button class="btn sm" id="homeBtn">回主選單</button>
   <button class="btn sm musicToggle">🔊 音樂：開</button>
-  <div class="sub txt" style="margin-top:16px;font-size:14px;opacity:.85" id="pauseHint">按 P / Esc 繼續</div>
+  <button class="btn sm" id="fsToggle">⛶ 全螢幕：開</button>
+  <div class="sub txt" style="margin-top:16px;font-size:14px;opacity:.85" id="pauseHint">按 P 繼續</div>
 </div>
 
 <div id="rotate"><div class="ph"></div><div class="txt">請把手機轉成橫向來玩 🐔</div><small style="opacity:.75;font-size:14px">（建議關閉手機的「自動旋轉鎖定」）</small></div>
@@ -811,7 +812,7 @@ const portrait = (() => {
   sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7aa8, 1.0));
   const key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(2,4,6); sc.add(key);
   const cam = new THREE.PerspectiveCamera(30, W/H, 0.05, 50);
-  return (obj, img) => {
+  return (obj, img, opts = {}) => {
     const holder = new THREE.Group(); holder.rotation.y = -0.28; holder.add(obj); sc.add(holder);
     const ud = obj.userData || {};
     if (ud.pointArm && ud.arms){ ud.arms[0].rotation.x = -0.8; ud.arms[0].rotation.z = 0.2; }
@@ -826,7 +827,8 @@ const portrait = (() => {
     let dist = h*1.22;                                   // 拉近一點讓角色大一些
     dist = Math.max(dist, halfW/(tanHalf*cam.aspect) + (upper.max.z - cz));
     dist = Math.max(dist, (box.max.y - ty) / (tanHalf*0.9));                 // 頭頂也不超出卡片上緣
-    cam.position.set(cx, ty + h*0.04, cz + dist); cam.lookAt(cx, ty, cz);
+    if (opts.close){ dist = h*1.75; cam.position.set(cx, box.min.y + h*0.8, box.max.z + dist); cam.lookAt(cx, box.min.y + h*0.6, cz); }   // 小圖示：拉近拍大半身
+    else { cam.position.set(cx, ty + h*0.04, cz + dist); cam.lookAt(cx, ty, cz); }
     r.render(sc, cam);
     img.src = r.domElement.toDataURL('image/png');
     sc.remove(holder); holder.remove(obj);
@@ -1261,15 +1263,26 @@ if (isTouch){ document.body.classList.add('touch'); $('hint').style.display='non
 
 /* ---------- 手機：全螢幕 + 鎖定橫向 ---------- */
 // 瀏覽器規定全螢幕一定要由使用者的點擊觸發，所以在「進網頁後第一次碰螢幕」時自動進入
-function goFullscreen(){
-  if (!isTouch) return;
+const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function enterFullscreen(){
   const el = document.documentElement;
-  const lock = () => { try{ const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(()=>{}); }catch(_){} };
-  if (document.fullscreenElement || document.webkitFullscreenElement){ lock(); return; }
+  const lock = () => { if (!isTouch) return; try{ const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(()=>{}); }catch(_){} };
+  if (isFullscreen()){ lock(); return; }
   try{
     const req = el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : (el.webkitRequestFullscreen && el.webkitRequestFullscreen());
     if (req && req.then) req.then(lock).catch(()=>{}); else lock();
   }catch(_){}
+}
+function exitFullscreen(){
+  try{ const p = document.exitFullscreen ? document.exitFullscreen() : (document.webkitExitFullscreen && document.webkitExitFullscreen()); if (p && p.catch) p.catch(()=>{}); }catch(_){}
+}
+// 自動全螢幕：手機每次碰螢幕都會回到全螢幕；電腦只在進網頁後第一次點擊時進入（之後用暫停選單的開關）
+let autoFsDone = false;
+function goFullscreen(){
+  if (!isTouch && autoFsDone) return;
+  autoFsDone = true;
+  enterFullscreen();
 }
 addEventListener('pointerdown', goFullscreen, true);
 addEventListener('touchend', goFullscreen, true);
@@ -1748,6 +1761,14 @@ $('resumeBtn').addEventListener('click', resumeGame);
 function syncMusicBtns(){ document.querySelectorAll('.musicToggle').forEach(b => b.textContent = Music.muted ? '🔇 音樂：關' : '🔊 音樂：開'); }
 document.querySelectorAll('.musicToggle').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); audio(); Music.toggle(); syncMusicBtns(); }));
 syncMusicBtns();
+// 暫停選單的全螢幕開關
+const fsBtn = $('fsToggle');
+function syncFsBtn(){ fsBtn.textContent = isFullscreen() ? '⛶ 全螢幕：開' : '⛶ 全螢幕：關'; }
+if (!fsSupported) fsBtn.style.display = 'none';          // iPhone Safari 不支援網頁全螢幕
+fsBtn.addEventListener('click', e => { e.stopPropagation(); isFullscreen() ? exitFullscreen() : enterFullscreen(); });
+document.addEventListener('fullscreenchange', syncFsBtn);
+document.addEventListener('webkitfullscreenchange', syncFsBtn);
+syncFsBtn();
 $('restartBtn').addEventListener('click', () => { $('pause').classList.remove('on'); startGame(); });
 $('homeBtn').addEventListener('click', goHome);
 $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pauseGame(); });
@@ -1785,6 +1806,12 @@ function frame(now){
   updateHUD();
   renderer.render(scene, camera);
 }
+// 遊戲說明裡的雞小圖：直接用遊戲中的雞模型拍照
+document.querySelectorAll('.card.rules .chk').forEach(img => {
+  const parts = buildChicken(img.dataset.type);
+  parts.root.rotation.y = 0.5;
+  portrait(parts.root, img, {close:true});
+});
 for (let i=0;i<CHICKEN_COUNT;i++) spawnChicken(6);
 requestAnimationFrame(frame);
 
