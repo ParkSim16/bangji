@@ -1,0 +1,8 @@
+name = "bangji-leaderboard"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bangji-leaderboard"
+database_id = "57f54fc6-d063-4c5e-8a05-3b52026300f4"

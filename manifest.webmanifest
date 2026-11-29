@@ -1,0 +1,10 @@
+{
+  "name": "綁雞咕咕樂",
+  "short_name": "綁雞咕咕樂",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1b1236",
+  "theme_color": "#1b1236"
+}

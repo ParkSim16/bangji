@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1236">
+<link rel="manifest" href="manifest.webmanifest">
+<title>綁雞咕咕樂</title>
+<style>
+  :root{--purple:#8a35d8;--purple2:#5b1fa0;--gold:#ffd23f;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#9ad8ff;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;touch-action:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .txt{color:#fff;font-weight:900;text-shadow:0 2px 0 #1d0b3a,2px 0 0 #1d0b3a,-2px 0 0 #1d0b3a,0 -2px 0 #1d0b3a,0 4px 6px rgba(0,0,0,.35)}
+  /* HUD */
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  #hud.on{display:block}
+  .hex{width:54px;height:60px;clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%);background:linear-gradient(#b66bff,#6a22b8);display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;z-index:2}
+  .hex::before{content:"";position:absolute;inset:4px;clip-path:inherit;background:linear-gradient(#9a4be8,#5b1fa0);z-index:-1}
+  .bar{height:34px;flex:1;border:4px solid #14102e;background:#1b1b44;border-radius:4px;overflow:hidden;position:relative}
+  .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(90deg,#2f7bff 0 22px,#2a6bea 22px 24px);transition:width .2s}
+  #timeBar i{background:repeating-linear-gradient(90deg,#ff3b57 0 22px,#e22b47 22px 24px);left:auto;right:0}
+  #timeBar{transform:scaleX(1)}
+  .topRow{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:70px}
+  .side{display:flex;align-items:center;flex:1;max-width:380px}
+  .side.l .bar{margin-left:-8px}
+  .side.r{flex-direction:row-reverse}
+  .side.r .bar{margin-right:-8px}
+  #goalTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+  #timeNum.danger{animation:pulse .5s infinite alternate;color:#ff8b8b}
+  @keyframes pulse{to{transform:scale(1.35)}}
+  #combo{position:absolute;top:84px;left:50%;transform:translateX(-50%);text-align:center;font-size:34px;opacity:0;transition:opacity .2s}
+  #combo.on{opacity:1}
+  #combo small{display:block;height:6px;margin:4px auto 0;width:120px;background:#0006;border-radius:3px;overflow:hidden}
+  #combo small b{display:block;height:100%;background:var(--gold);width:100%}
+  .floater{position:fixed;pointer-events:none;font-size:30px;transform:translate(-50%,-50%);animation:floatUp 1s ease-out forwards;white-space:nowrap;z-index:5}
+  @keyframes floatUp{0%{opacity:0;transform:translate(-50%,0) scale(.5)}15%{opacity:1;transform:translate(-50%,-20px) scale(1.2)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
+  #tag{position:fixed;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);pointer-events:none;font-size:14px;white-space:nowrap}
+  #tag .hex{width:26px;height:29px;font-size:14px;margin-bottom:-6px}
+  #tag .hpb{width:78px;height:12px;border:2px solid #14102e;background:#222;border-radius:2px;overflow:hidden}
+  #tag .hpb i{display:block;height:100%;width:100%;background:linear-gradient(#78e65c,#38b629)}
+  /* lasso button */
+  #lasso{position:fixed;right:max(28px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:108px;height:108px;border-radius:50%;border:5px solid #1b1236;background:radial-gradient(circle at 35% 30%,#ff9fc4,#e2336f 70%);pointer-events:auto;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:30px;cursor:pointer;box-shadow:0 6px 0 #7e1840,0 10px 18px #0005;touch-action:none}
+  #lasso:active{transform:translateY(3px);box-shadow:0 3px 0 #7e1840}
+  #lasso span{font-size:12px;font-weight:700;opacity:.9}
+  #lassoCd{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#000a var(--p,0%),transparent 0);pointer-events:none}
+  #lasso.cool{filter:grayscale(.6)}
+  #hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:13px;opacity:.9;pointer-events:none;white-space:nowrap}
+  /* joystick */
+  #joyZone{position:fixed;left:0;bottom:0;width:50%;height:78%;pointer-events:auto;touch-action:none;display:none}
+  #hud.on ~ #joyZone{display:block}
+  #aimZone{position:fixed;right:0;bottom:0;width:50%;height:78%;pointer-events:auto;touch-action:none;display:none}
+  .touch #hud.on ~ #aimZone{display:block}
+  #lasso{display:none !important}   /* 不再顯示右下角按鈕：電腦用滑鼠、手機用右半邊拖曳 */
+  .joy.aimj{background:#ff4a7a2e;border-color:#ffd0dd88}
+  .joy.aimj i{background:radial-gradient(circle at 35% 30%,#ff9fc4,#e2336f)}
+  .joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:#4a8cff33;border:3px solid #ffffff66;display:none;pointer-events:none}
+  .joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fb2ff,#2a62d6);border:3px solid #ffffffaa}
+  /* overlays */
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#ffffff22,#1a0a3a99);backdrop-filter:blur(3px);z-index:10;text-align:center;padding:16px}
+  .overlay.on{display:flex}
+  /* 遊戲名稱：實色金黃字＋深紫粗描邊（不用漸層裁切文字，手機瀏覽器也一定顯示得出來） */
+  h1{font-size:clamp(44px,10vw,92px);margin:0;letter-spacing:4px;transform:rotate(-3deg);color:#ffd23f;font-weight:900;
+     text-shadow:
+       -3px -3px 0 #3a1368, 3px -3px 0 #3a1368, -3px 3px 0 #3a1368, 3px 3px 0 #3a1368,
+       0 -4px 0 #3a1368, 0 4px 0 #3a1368, -4px 0 0 #3a1368, 4px 0 0 #3a1368,
+       0 9px 0 #3a1368, 0 14px 16px rgba(0,0,0,.45);
+     animation:bob 2.2s ease-in-out infinite}
+  @keyframes bob{50%{transform:rotate(-3deg) translateY(-8px)}}
+  .sub{font-size:clamp(16px,3vw,22px);margin:12px 0 18px}
+  .card{background:#1b1236cc;border:3px solid #ffffff55;border-radius:16px;padding:14px 22px;margin-bottom:22px;font-size:clamp(14px,2.4vw,18px);line-height:1.8;color:#fff;max-width:520px;text-align:left}
+  .card b{color:var(--gold)}
+  .btn{font-size:30px;padding:12px 54px;border:5px solid #1b1236;border-radius:16px;background:linear-gradient(#ffe45c,#ffa400);cursor:pointer;color:#fff;font-weight:900;font-family:inherit;text-shadow:0 2px 0 #1d0b3a,2px 0 0 #1d0b3a,-2px 0 0 #1d0b3a,0 -2px 0 #1d0b3a;box-shadow:0 7px 0 #8a4b00,0 12px 20px #0006}
+  .btn:active{transform:translateY(4px);box-shadow:0 3px 0 #8a4b00}
+  #final{font-size:clamp(60px,14vw,110px);line-height:1}
+  #rank{font-size:clamp(22px,5vw,34px);margin:8px 0}
+  #pauseBtn{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:52px;height:52px;border-radius:12px;border:4px solid #1b1236;background:linear-gradient(#6fb6ff,#2a62d6);pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 0 #14306e,0 6px 10px #0005;touch-action:none}
+  #pauseBtn i{display:block;width:8px;height:22px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px #1b1236}
+  #pauseBtn:active{transform:translateX(-50%) translateY(3px);box-shadow:0 1px 0 #14306e}
+  .btn.sm{font-size:22px;padding:9px 34px;margin-top:14px;background:linear-gradient(#8fd0ff,#3a7fe6);box-shadow:0 6px 0 #1d3f80,0 10px 18px #0006}
+  .btn.sm:active{box-shadow:0 2px 0 #1d3f80}
+  #pause h2{font-size:clamp(40px,9vw,72px);margin:0 0 6px}
+  .menuBtns{display:flex;flex-direction:column;align-items:center}
+  #board{z-index:12}
+  .boardList{width:min(460px,92vw);max-height:56vh;overflow-y:auto;padding:8px 10px;margin-bottom:12px}
+  .boardRow{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px}
+  .boardRow:nth-child(odd){background:#ffffff10}
+  .boardRow.me{background:#ffd23f33;outline:2px solid var(--gold)}
+  .boardRow .r{font-weight:900;color:var(--gold);text-align:center}
+  .boardRow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .boardRow .s{font-weight:900}
+  #worldRank{color:#9ff0ff;margin:0 0 6px}
+  @media (max-height:520px){ .boardList{max-height:52vh} }
+  .musicToggle.corner{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));font:inherit;font-size:15px;font-weight:700;color:#fff;
+    padding:7px 14px;border-radius:999px;border:3px solid #1b1236;background:#1b1236cc;cursor:pointer;z-index:11}
+  .musicToggle.corner:active{transform:translateY(2px)}
+  .charRow{display:flex;gap:14px;margin:-8px 0 20px;flex-wrap:wrap;justify-content:center}
+  .charCard{width:150px;padding:10px 8px;border-radius:14px;border:4px solid #ffffff44;background:#1b1236cc;color:#fff;cursor:pointer;transition:transform .12s,border-color .12s;font-size:14px;line-height:1.5}
+  .charCard .pimg{display:block;width:100%;aspect-ratio:11/13;object-fit:cover;border-radius:9px;background:radial-gradient(circle at 50% 35%,#9b6be0,#3a1a6e)}
+  .nameRow{display:flex;align-items:center;gap:10px;margin:-6px 0 16px;font-size:18px}
+  .nameRow input{font:inherit;font-size:18px;font-weight:700;width:210px;padding:8px 12px;border-radius:10px;border:3px solid #1b1236;background:#fff;color:#2a0f55;text-align:center;outline:none;user-select:text;-webkit-user-select:text}
+  .nameRow input:focus{border-color:var(--gold);box-shadow:0 0 0 3px #ffd23f66}
+  .charCard b{display:block;font-size:19px;color:#fff}
+  .charCard .stat{color:var(--gold);font-weight:700}
+  .charCard small{opacity:.85}
+  .charCard:hover{transform:translateY(-3px)}
+  .charCard.sel{border-color:var(--gold);background:linear-gradient(#5b1fa0ee,#2a0f55ee);box-shadow:0 0 0 3px #3a1368,0 0 18px #ffd23f88;transform:translateY(-3px) scale(1.04)}
+  /* 直拿手機時提示轉橫 */
+  #rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#1b1236;color:#fff;text-align:center;font-size:20px;padding:24px}
+  #rotate .ph{width:64px;height:104px;border:6px solid #fff;border-radius:14px;animation:turn 1.8s ease-in-out infinite}
+  @keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+  @media (orientation:portrait) and (pointer:coarse){ #rotate{display:flex} }
+  /* 安全區（瀏海、圓角） */
+  .topRow{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
+  .overlay{overflow-y:auto;justify-content:safe center}
+  /* 橫向手機：畫面矮，全部縮小 */
+  @media (max-height:520px){
+    .hex{width:42px;height:47px;font-size:20px}
+    .bar{height:26px;border-width:3px}
+    #goalTxt{font-size:12px}
+    .topRow{top:6px;gap:60px}
+    #pauseBtn{top:8px;width:42px;height:42px}
+    #pauseBtn i{height:17px;width:6px}
+    #combo{top:60px;font-size:24px}
+    #lasso{width:92px;height:92px;font-size:24px;right:max(24px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom))}
+    #tag{font-size:12px} #tag .hpb{width:62px;height:9px}
+    .overlay{padding:8px 16px}
+    h1{font-size:40px}
+    .sub{font-size:14px;margin:4px 0 8px}
+    .card{font-size:12px;line-height:1.55;padding:8px 14px;margin-bottom:10px;max-width:560px}
+    .nameRow{margin:0 0 8px;font-size:14px} .nameRow input{font-size:15px;padding:5px 10px;width:170px}
+    .charRow{margin:0 0 10px;gap:10px} .charCard{width:96px;padding:5px}
+    .btn{font-size:22px;padding:8px 40px}
+    .btn.sm{font-size:16px;padding:6px 26px;margin-top:8px}
+    #pause h2{font-size:34px}
+    #final{font-size:56px} #rank{font-size:20px;margin:2px 0}
+  }
+  /* 橫向手機的主選單：左邊說明、右邊名稱＋角色＋開始 */
+  @media (max-height:520px) and (min-aspect-ratio:4/3){
+    #menu.on{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:"t t" "c n" "c ch" "c b";
+             align-content:center;justify-content:center;column-gap:22px;row-gap:8px}
+    #menu h1{grid-area:t;justify-self:center;font-size:44px}
+    #menu .sub{display:none}
+    #menu .card{grid-area:c;align-self:center;margin:0}
+    #menu .nameRow{grid-area:n;justify-self:center;margin:0}
+    #menu .charRow{grid-area:ch;margin:0;flex-wrap:nowrap;gap:7px}
+    #menu .charCard{width:76px;padding:4px;border-width:3px}
+    #menu .menuBtns{grid-area:b;justify-self:center}
+  }
+  #loadErr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#222;color:#fff;font-size:20px;z-index:99;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="topRow">
+    <div class="side l">
+      <div class="hex txt" id="score">0</div>
+      <div class="bar"><i id="goalFill"></i><div id="goalTxt" class="txt">分數</div></div>
+    </div>
+    <div class="side r">
+      <div class="hex txt" id="timeNum">60</div>
+      <div class="bar" id="timeBar"><i id="timeFill" style="width:100%"></i></div>
+    </div>
+  </div>
+  <div id="pauseBtn" title="暫停（P / Esc）"><i></i><i></i></div>
+  <div id="tag" class="txt"><span id="tagName">綁雞女王</span></div>
+  <div id="lasso"><div id="lassoCd"></div><span class="txt" style="position:relative">🪢</span><span class="txt" style="position:relative" id="lassoLbl">空白鍵</span></div>
+  <div id="hint" class="txt">WASD 移動・滑鼠瞄準・左鍵/空白鍵甩套索</div>
+</div>
+<div id="joyZone"></div>
+<div class="joy" id="joyBase"><i id="joyKnob"></i></div>
+<div id="aimZone"></div>
+<div class="joy aimj" id="aimBase"><i id="aimKnob"></i></div>
+
+<div class="overlay on" id="menu">
+  <h1>綁雞咕咕樂</h1>
+  <div class="sub txt">農場大逃亡！快把亂跑的雞通通綁起來～</div>
+  <div class="card">
+    🏃 <b>移動</b>：WASD／方向鍵（手機：左側拖曳搖桿）<br>
+    🐔 <b>碰到雞</b>就能把牠綁起來得分<br>
+    🎯 <b>套索</b>：電腦用滑鼠瞄準、左鍵或空白鍵甩出（手機：右半邊螢幕按住拖曳瞄準，放開甩出）<br>
+    🐔 白雞 <b>1 分</b>、🖤 烏骨雞 <b>2 分</b>、🌟 金雞 <b>3 分</b><br>
+    ⏱ 限時 60 秒，看誰綁到最多分！
+  </div>
+  <div class="nameRow txt"><label for="playerName">玩家名稱</label><input id="playerName" maxlength="10" placeholder="輸入你的名字" autocomplete="off"></div>
+  <div class="charRow">
+    <div class="charCard" data-char="queen"><img class="pimg" alt="角色 1"></div>
+    <div class="charCard" data-char="diva"><img class="pimg" alt="角色 2"></div>
+    <div class="charCard" data-char="cat"><img class="pimg" alt="角色 3"></div>
+    <div class="charCard" data-char="dog"><img class="pimg" alt="角色 4"></div>
+  </div>
+  <div class="menuBtns">
+    <button class="btn" id="startBtn">開始綁雞！</button>
+    <button class="btn sm boardBtn">🏆 排行榜</button>
+  </div>
+  <button class="musicToggle corner" aria-label="音樂開關">🔊 音樂：開</button>
+</div>
+
+<div class="overlay" id="over">
+  <div class="sub txt" style="margin:0" id="overHead">時間到！你一共綁了</div>
+  <div id="final" class="txt">0</div>
+  <div class="sub txt" style="margin:0">分</div>
+  <div class="sub txt" id="bestTxt"></div>
+  <div class="sub txt" id="worldRank"></div>
+  <button class="btn" id="againBtn">再來一局</button>
+  <div>
+    <button class="btn sm boardBtn">🏆 排行榜</button>
+    <button class="btn sm" id="overHomeBtn">回主選單</button>
+  </div>
+</div>
+
+<div class="overlay" id="board">
+  <h2 class="txt" style="font-size:clamp(30px,6vw,48px);margin:0 0 10px">🏆 排行榜</h2>
+  <div class="card boardList" id="boardList">載入中…</div>
+  <button class="btn sm" id="boardClose">關閉</button>
+</div>
+
+<div class="overlay" id="pause">
+  <h2 class="txt">⏸ 暫停中</h2>
+  <div class="sub txt" id="pauseInfo"></div>
+  <button class="btn" id="resumeBtn">繼續遊戲</button>
+  <button class="btn sm" id="restartBtn">重新開始</button>
+  <button class="btn sm" id="homeBtn">回主選單</button>
+  <button class="btn sm musicToggle">🔊 音樂：開</button>
+  <div class="sub txt" style="margin-top:16px;font-size:14px;opacity:.85" id="pauseHint">按 P / Esc 繼續</div>
+</div>
+
+<div id="rotate"><div class="ph"></div><div class="txt">請把手機轉成橫向來玩 🐔</div><small style="opacity:.75;font-size:14px">（建議關閉手機的「自動旋轉鎖定」）</small></div>
+
+<div id="loadErr">Three.js 載入失敗，請確認網路連線後重新整理頁面。</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('loadErr').style.display='flex'"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(() => {
+'use strict';
+if (typeof THREE === 'undefined') { document.getElementById('loadErr').style.display='flex'; return; }
+
+/* ================= 常數 ================= */
+const BX = 22, BZ = 15;            // 場地半寬 / 半深
+const GAME_TIME = 60;
+const CHICKEN_COUNT = 12;
+const LASSO_R = 9, LASSO_CD = 2.6;
+// 線上排行榜網址：部署 Cloudflare Worker 後，把網址貼在這裡（例如 https://bangji-leaderboard.xxx.workers.dev）
+// 測試時也可以在網址後面加 ?lb=伺服器網址 暫時指定
+const LEADERBOARD_DEFAULT = 'https://bangji-leaderboard.ans-eb.workers.dev';
+const LEADERBOARD_URL = (new URLSearchParams(location.search).get('lb') || LEADERBOARD_DEFAULT).replace(/\/$/, '');
+const PLAYER_SPEED = 7.2;
+const $ = id => document.getElementById(id);
+const rand = (a,b) => a + Math.random()*(b-a);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function angLerp(a,b,t){ let d = ((b-a+Math.PI*3) % (Math.PI*2)) - Math.PI; return a + d*t; }
+
+/* ================= 渲染器 / 場景 ================= */
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const SKY = 0x9ad8ff;
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 38, 85);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 200);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7fae5a, 0.95));
+const sun = new THREE.DirectionalLight(0xfff2d0, 0.85);
+sun.position.set(10, 22, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera; sc.left=-24; sc.right=24; sc.top=24; sc.bottom=-24; sc.near=1; sc.far=70;
+sun.shadow.bias = -0.0006;
+scene.add(sun); scene.add(sun.target);
+
+/* ================= 地面 ================= */
+(function buildGround(){
+  const c = document.createElement('canvas'); c.width=c.height=128;
+  const g = c.getContext('2d');
+  g.fillStyle='#86e05a'; g.fillRect(0,0,128,128);
+  g.fillStyle='#78d44d'; g.fillRect(0,0,64,64); g.fillRect(64,64,64,64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(BX*2/4, BZ*2/4);
+  tex.anisotropy = 4;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(BX*2, BZ*2), new THREE.MeshLambertMaterial({map:tex}));
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(260,260), new THREE.MeshLambertMaterial({color:0x5fbf4a}));
+  outer.rotation.x = -Math.PI/2; outer.position.y = -0.02; outer.receiveShadow = true; scene.add(outer);
+  // 小花
+  const fm = [0xffffff,0xffe14d,0xff7aa8,0xb28cff].map(c=>new THREE.MeshLambertMaterial({color:c}));
+  const fg = new THREE.SphereGeometry(0.12,6,5);
+  for (let i=0;i<110;i++){
+    const f = new THREE.Mesh(fg, fm[i%4]);
+    f.position.set(rand(-BX+1,BX-1), 0.1, rand(-BZ+1,BZ-1)); f.scale.y=0.6; scene.add(f);
+  }
+})();
+
+/* ================= 障礙物 ================= */
+const obstacles = [];      // {x,z,hw,hd}
+const matHedge = [0x2e9e3e,0x37b04a,0x2a8f38].map(c=>new THREE.MeshLambertMaterial({color:c}));
+const matWood = new THREE.MeshLambertMaterial({color:0xc58a4a});
+const matWoodD = new THREE.MeshLambertMaterial({color:0x8a5a2b});
+const matHay = new THREE.MeshLambertMaterial({color:0xecc654});
+const matHayD = new THREE.MeshLambertMaterial({color:0xc79a2a});
+const sphG = new THREE.IcosahedronGeometry(1, 1);
+
+function addHedge(x,z,w,d){
+  obstacles.push({x,z,hw:w/2,hd:d/2});
+  const grp = new THREE.Group(); grp.position.set(x,0,z);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w,1.3,d), matHedge[0]);
+  base.position.y = 0.65; base.castShadow = base.receiveShadow = true; grp.add(base);
+  const along = w>=d, len = along?w:d, nb = Math.max(2, Math.round(len/1.1));
+  for (let i=0;i<nb;i++){
+    const t = (i+0.5)/nb - 0.5;
+    const s = new THREE.Mesh(sphG, matHedge[(i+1)%3]);
+    const r = rand(0.7,0.95);
+    s.scale.set(r*(along?1:0.55*Math.min(1.6,d/1.3)+0.45), r*0.85, r*(along?0.55*Math.min(1.6,d/1.3)+0.45:1));
+    s.position.set(along? t*len : rand(-0.1,0.1), 1.35, along? rand(-0.1,0.1) : t*len);
+    s.castShadow = true; grp.add(s);
+  }
+  scene.add(grp);
+}
+function addCrate(x,z,w,d){
+  obstacles.push({x,z,hw:w/2,hd:d/2});
+  const grp = new THREE.Group(); grp.position.set(x,0,z);
+  const h = 1.7;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), matWood); b.position.y=h/2; b.castShadow=b.receiveShadow=true; grp.add(b);
+  for (const sx of [-1,1]) for (const sz of [-1,1]){
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.22,h+0.04,0.22), matWoodD);
+    p.position.set(sx*(w/2-0.05), h/2, sz*(d/2-0.05)); grp.add(p);
+  }
+  const band = new THREE.Mesh(new THREE.BoxGeometry(w+0.04,0.22,d+0.04), matWoodD); band.position.y=h/2; grp.add(band);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(w+0.1,0.12,d+0.1), matWoodD); lid.position.y=h+0.04; grp.add(lid);
+  scene.add(grp);
+}
+function addHay(x,z){
+  obstacles.push({x,z,hw:1.15,hd:1.15});
+  const grp = new THREE.Group(); grp.position.set(x,0,z);
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,1.5,20), matHay); c.position.y=0.75; c.castShadow=c.receiveShadow=true; grp.add(c);
+  for (const y of [0.35,1.15]){
+    const t = new THREE.Mesh(new THREE.TorusGeometry(1.15,0.05,6,24), matHayD); t.rotation.x=Math.PI/2; t.position.y=y; grp.add(t);
+  }
+  scene.add(grp);
+}
+[[-13,-7,7,2],[13,-7,7,2],[-14,5,2,7],[14,5,2,7],[-5,3,6,2],[5,3,6,2],[0,-3,2,6]].forEach(a=>addHedge(...a));
+[[-6,-11],[6,-11],[-19,0],[19,0],[-8,10],[8,10]].forEach(a=>addCrate(a[0],a[1],2,2));
+[[0,10],[-20,-11],[20,-11]].forEach(a=>addHay(a[0],a[1]));
+
+/* ================= 圍欄 & 場外裝飾 ================= */
+(function buildScenery(){
+  const fenceM = new THREE.MeshLambertMaterial({color:0xf2e2c0});
+  const post = new THREE.BoxGeometry(0.28,1.1,0.28);
+  const addRail = (x,z,len,alongX) => {
+    for (const y of [0.45,0.85]){
+      const r = new THREE.Mesh(new THREE.BoxGeometry(alongX?len:0.12, 0.14, alongX?0.12:len), fenceM);
+      r.position.set(x,y,z); r.castShadow = true; scene.add(r);
+    }
+  };
+  addRail(0,-BZ-0.3,BX*2+0.6,true); addRail(0,BZ+0.3,BX*2+0.6,true);
+  addRail(-BX-0.3,0,BZ*2+0.6,false); addRail(BX+0.3,0,BZ*2+0.6,false);
+  for (let x=-BX-0.3;x<=BX+0.31;x+=2.2) for (const z of [-BZ-0.3,BZ+0.3]){
+    const p=new THREE.Mesh(post,fenceM); p.position.set(x,0.55,z); p.castShadow=true; scene.add(p);
+  }
+  for (let z=-BZ-0.3;z<=BZ+0.31;z+=2.2) for (const x of [-BX-0.3,BX+0.3]){
+    const p=new THREE.Mesh(post,fenceM); p.position.set(x,0.55,z); p.castShadow=true; scene.add(p);
+  }
+  // 樹
+  const trunkM = new THREE.MeshLambertMaterial({color:0x8a5a2b});
+  const leafM = [0x2e9e3e,0x3cb552,0x238a3a].map(c=>new THREE.MeshLambertMaterial({color:c}));
+  for (let i=0;i<46;i++){
+    let x,z;
+    do { x=rand(-BX-16,BX+16); z=rand(-BZ-14,BZ-2); } while (Math.abs(x)<BX+3 && z>-BZ-3);
+    const t = new THREE.Group(); t.position.set(x,0,z);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,1.8,7), trunkM); tr.position.y=0.9; t.add(tr);
+    const s = rand(1.4,2.4), m = leafM[i%3];
+    if (i%2){ for (let k=0;k<3;k++){ const c=new THREE.Mesh(new THREE.ConeGeometry(s*(1.3-k*0.3),s*1.3,8),m); c.position.y=1.9+k*s*0.65; c.castShadow=true; t.add(c);} }
+    else { const b=new THREE.Mesh(new THREE.IcosahedronGeometry(s*1.1,1),m); b.position.y=2.6+s*0.3; b.castShadow=true; t.add(b); }
+    scene.add(t);
+  }
+  // 紅色穀倉
+  const barn = new THREE.Group(); barn.position.set(-8,0,-BZ-9);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(11,6,8), new THREE.MeshLambertMaterial({color:0xd8402f})); wall.position.y=3; wall.castShadow=true; barn.add(wall);
+  const roofM = new THREE.MeshLambertMaterial({color:0x6b3a2a});
+  for (const s of [-1,1]){ const r=new THREE.Mesh(new THREE.BoxGeometry(6.6,0.4,8.6),roofM); r.position.set(s*2.6,7.0,0); r.rotation.z=-s*0.62; r.castShadow=true; barn.add(r); }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(3.4,4,0.2), new THREE.MeshLambertMaterial({color:0xfff3df})); door.position.set(0,2,4.05); barn.add(door);
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(3.6,0.25,0.25), new THREE.MeshLambertMaterial({color:0xd8402f})); cross.position.set(0,2,4.2); cross.rotation.z=0.8; barn.add(cross);
+  const cross2 = cross.clone(); cross2.rotation.z=-0.8; barn.add(cross2);
+  scene.add(barn);
+  // 雲
+  const cm = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.9, fog:false});
+  for (let i=0;i<7;i++){
+    const c = new THREE.Group();
+    for (let k=0;k<4;k++){ const s=new THREE.Mesh(new THREE.SphereGeometry(rand(2,3.5),10,8),cm); s.position.set(k*2.4-3.6,rand(-0.3,0.5),rand(-1,1)); s.scale.y=0.6; c.add(s); }
+    c.position.set(rand(-60,60), rand(28,38), rand(-70,-30)); scene.add(c);
+  }
+})();
+
+/* ================= 碰撞 ================= */
+function resolveObstacles(p, r){
+  for (const o of obstacles){
+    const cx = clamp(p.x, o.x-o.hw, o.x+o.hw), cz = clamp(p.z, o.z-o.hd, o.z+o.hd);
+    let dx = p.x-cx, dz = p.z-cz; const d2 = dx*dx+dz*dz;
+    if (d2 < r*r){
+      if (d2 > 1e-8){ const d=Math.sqrt(d2), k=(r-d)/d; p.x += dx*k; p.z += dz*k; }
+      else {
+        const px = o.hw+r-Math.abs(p.x-o.x), pz = o.hd+r-Math.abs(p.z-o.z);
+        if (px<pz) p.x += (p.x>=o.x?1:-1)*px; else p.z += (p.z>=o.z?1:-1)*pz;
+      }
+    }
+  }
+  p.x = clamp(p.x, -BX+r, BX-r); p.z = clamp(p.z, -BZ+r, BZ-r);
+}
+function insideObstacle(x,z,m){
+  return obstacles.some(o => Math.abs(x-o.x)<o.hw+m && Math.abs(z-o.z)<o.hd+m);
+}
+
+/* ================= 玩家（大美女） ================= */
+const skinM  = new THREE.MeshLambertMaterial({color:0xffdcc4});
+const dressM = new THREE.MeshLambertMaterial({color:0xe63e6d, side:THREE.DoubleSide});
+const whiteM = new THREE.MeshLambertMaterial({color:0xffffff});
+const hairM  = new THREE.MeshLambertMaterial({color:0xe8a33d});
+const bootM  = new THREE.MeshLambertMaterial({color:0x7a3b2e});
+const goldM  = new THREE.MeshLambertMaterial({color:0xffd23f});
+const DEFAULT_GIRL = {dressM, hairM, goldM, bootM};
+
+function buildGirl(opts = {}){
+  // 可換色：同一套女生骨架給不同角色使用
+  const dressM = opts.dress ? new THREE.MeshLambertMaterial({color:opts.dress, side:THREE.DoubleSide}) : DEFAULT_GIRL.dressM;
+  const hairM  = opts.hair  ? new THREE.MeshLambertMaterial({color:opts.hair}) : DEFAULT_GIRL.hairM;
+  const goldM  = opts.belt  ? new THREE.MeshLambertMaterial({color:opts.belt}) : DEFAULT_GIRL.goldM;
+  const bootM  = opts.boot  ? new THREE.MeshLambertMaterial({color:opts.boot}) : DEFAULT_GIRL.bootM;
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const add = (g, m, x=0,y=0,z=0, parent=body, shadow=true) => { const me=new THREE.Mesh(g,m); me.position.set(x,y,z); me.castShadow=shadow; parent.add(me); return me; };
+
+  // 洋裝（車旋曲線：細腰、胸、蓬裙）
+  const prof = [[0,0.42],[0.5,0.42],[0.52,0.46],[0.46,0.7],[0.33,0.98],[0.2,1.14],[0.19,1.2],[0.25,1.32],[0.27,1.38],[0.2,1.46],[0.14,1.52],[0,1.52]].map(p=>new THREE.Vector2(p[0],p[1]));
+  const dress = add(new THREE.LatheGeometry(prof, 28), dressM);
+  dress.scale.set(1,1,0.85);
+  const hem = add(new THREE.TorusGeometry(0.5,0.035,6,28), whiteM, 0,0.45,0); hem.rotation.x=Math.PI/2; hem.scale.y=0.85;
+  const belt = add(new THREE.TorusGeometry(0.2,0.035,6,20), goldM, 0,1.2,0); belt.rotation.x=Math.PI/2; belt.scale.y=0.85;
+  // 胸口露出膚色 + 脖子
+  add(new THREE.SphereGeometry(0.17,14,8), skinM, 0,1.5,0.02).scale.set(1,0.5,0.8);
+  add(new THREE.CylinderGeometry(0.065,0.075,0.2,10), skinM, 0,1.6,0);
+  // 腰後大蝴蝶結
+  for (const s of [-1,1]){ const w=add(new THREE.ConeGeometry(0.13,0.3,8), dressM, s*0.15,1.2,-0.22); w.rotation.z=-s*1.3; w.rotation.x=0.3; }
+  add(new THREE.SphereGeometry(0.06,8,6), dressM, 0,1.2,-0.22);
+
+  // 頭
+  const head = new THREE.Group(); head.position.y=1.9; body.add(head);
+  add(new THREE.SphereGeometry(0.34,24,18), skinM, 0,0,0, head);
+  // 頭髮：後髮、瀏海帽、長髮
+  const hb = add(new THREE.SphereGeometry(0.37,20,14), hairM, 0,0.02,-0.07, head); hb.scale.set(1,1.04,1);
+  const cap = add(new THREE.SphereGeometry(0.355,22,12,0,Math.PI*2,0,Math.PI*0.43), hairM, 0,0.02,0.0, head); cap.rotation.x=0.12;
+  for (const s of [-1,1]){
+    const sl = add(new THREE.SphereGeometry(0.1,8,8), hairM, s*0.3,-0.06,0.02, head); sl.scale.set(0.8,2.1,1.1);
+    const bang = add(new THREE.SphereGeometry(0.1,8,8), hairM, s*0.14,0.22,0.26, head); bang.scale.set(1.5,0.45,0.55); bang.rotation.z = -s*0.35;
+  }
+  // 長髮（會擺動）
+  const hair = new THREE.Group(); hair.position.set(0,1.82,-0.2); body.add(hair);
+  const tress = add(new THREE.CylinderGeometry(0.3,0.15,1.0,14), hairM, 0,-0.45,-0.03, hair); tress.scale.z=0.55;
+  const tip = add(new THREE.SphereGeometry(0.15,10,8), hairM, 0,-0.95,-0.03, hair); tip.scale.set(1,0.9,0.55);
+  // 眼睛
+  const irisM = new THREE.MeshLambertMaterial({color:opts.iris || 0x2a7de1});
+  const darkM = new THREE.MeshLambertMaterial({color:0x1a1030});
+  for (const s of [-1,1]){
+    const eye = add(new THREE.SphereGeometry(0.075,12,10), irisM, s*0.125,-0.03,0.295, head); eye.scale.set(1,1.3,0.5);
+    const pup = add(new THREE.SphereGeometry(0.04,10,8), darkM, s*0.125,-0.03,0.322, head); pup.scale.set(1,1.3,0.4);
+    add(new THREE.SphereGeometry(0.02,6,6), whiteM, s*0.14,0.0,0.334, head);
+    const lash = add(new THREE.BoxGeometry(0.16,0.025,0.03), darkM, s*0.125,0.075,0.31, head); lash.rotation.z = s*0.22;
+    const brow = add(new THREE.BoxGeometry(0.1,0.018,0.02), new THREE.MeshLambertMaterial({color:0xa0602a}), s*0.13,0.16,0.30, head); brow.rotation.z = -s*0.12;
+    const blush = add(new THREE.SphereGeometry(0.06,10,8), new THREE.MeshBasicMaterial({color:0xff8fa8,transparent:true,opacity:0.55}), s*0.2,-0.14,0.25, head, false); blush.scale.set(1.2,0.7,0.3); blush.rotation.y=s*0.5;
+  }
+  const mouth = add(new THREE.TorusGeometry(0.045,0.012,6,12,Math.PI), new THREE.MeshLambertMaterial({color:0xd8244a}), 0,-0.13,0.315, head, false); mouth.rotation.z = Math.PI; mouth.rotation.x = -0.3;
+  // 蝴蝶結髮飾
+  const bowG = new THREE.Group(); bowG.position.set(0.22,0.26,0.1); head.add(bowG);
+  for (const s of [-1,1]){ const c=add(new THREE.ConeGeometry(0.08,0.2,8), dressM, s*0.1,0,0, bowG); c.rotation.z = -s*Math.PI/2; }
+  add(new THREE.SphereGeometry(0.045,8,6), goldM, 0,0,0, bowG);
+
+  // 手臂
+  const arms = [];
+  for (const s of [-1,1]){
+    const piv = new THREE.Group(); piv.position.set(s*0.3,1.42,0); body.add(piv);
+    add(new THREE.SphereGeometry(0.1,10,8), dressM, 0,0,0, piv);
+    add(new THREE.CylinderGeometry(0.048,0.04,0.5,8), skinM, 0,-0.27,0, piv);
+    add(new THREE.SphereGeometry(0.06,8,8), skinM, 0,-0.54,0, piv);
+    if (s<0 && opts.mic){
+      const mic = new THREE.Group(); mic.position.set(0,-0.55,0.03); mic.rotation.x = 1.3; piv.add(mic);
+      add(new THREE.CylinderGeometry(0.028,0.022,0.24,10), new THREE.MeshPhongMaterial({color:0x3a0e18, shininess:90}), 0,0.06,0, mic);
+      add(new THREE.SphereGeometry(0.05,12,10), new THREE.MeshPhongMaterial({color:0xc8c8d0, shininess:120}), 0,0.2,0, mic);
+    }
+    arms.push(piv);
+  }
+  // 白色髮箍 + 蝴蝶結
+  if (opts.headband){
+    const bandM = new THREE.MeshLambertMaterial({color:0xffffff});
+    bowG.visible = false;   // 改用髮箍，不用原本的大蝴蝶結
+    const band = add(new THREE.TorusGeometry(0.375,0.018,6,30,Math.PI), bandM, 0,0.0,0.0, head); band.rotation.x = -0.35;
+    for (const [x,y,z] of [[-0.27,0.25,0.12],[0.29,0.22,0.1]]){
+      const bg = new THREE.Group(); bg.position.set(x,y,z); bg.rotation.set(-0.4, x>0 ? 0.7 : -0.7, x>0 ? -0.4 : 0.4); head.add(bg);
+      for (const s of [-1,1]){ const c = add(new THREE.ConeGeometry(0.035,0.08,6), bandM, s*0.04,0,0, bg); c.rotation.z = -s*Math.PI/2; c.scale.z = 0.4; }
+      add(new THREE.SphereGeometry(0.018,6,6), bandM, 0,0,0, bg);
+    }
+    // 麻花項圈
+    const neck = add(new THREE.TorusGeometry(0.085,0.018,6,18), bandM, 0,1.56,0); neck.rotation.x = Math.PI/2;
+  }
+  // 腰間繩圈
+  const coil = add(new THREE.TorusGeometry(0.11,0.035,6,14), new THREE.MeshLambertMaterial({color:0xb5803a}), 0.36,1.0,0.03);
+  coil.rotation.y=Math.PI/2;
+  // 腿
+  const legs = [];
+  for (const s of [-1,1]){
+    const piv = new THREE.Group(); piv.position.set(s*0.13,0.5,0); body.add(piv);
+    add(new THREE.CylinderGeometry(0.06,0.05,0.5,8), skinM, 0,-0.24,0, piv);
+    add(new THREE.CylinderGeometry(0.085,0.075,0.22,8), bootM, 0,-0.4,0, piv);
+    add(new THREE.BoxGeometry(0.15,0.07,0.24), bootM, 0,-0.5,0.04, piv);
+    legs.push(piv);
+  }
+  root.userData = {body, head, hair, arms, legs, pointArm: !!opts.mic};
+  return root;
+}
+
+
+/* ---------- 毛髮渲染（shell fur：一層層往外長的毛尖，做出毛茸茸感） ---------- */
+const FUR_NOISE = (() => {
+  const s = 128, d = new Uint8Array(s*s*4);
+  for (let i=0;i<s*s;i++){ const v = Math.pow(Math.random(), 0.75)*255; d[i*4]=d[i*4+1]=d[i*4+2]=v; d[i*4+3]=255; }
+  const t = new THREE.DataTexture(d, s, s, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+})();
+const WHITE_TEX = (() => { const t = new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat); t.needsUpdate = true; return t; })();
+const FUR_VS = `
+  uniform float uLayer, uLen;
+  varying vec2 vUv; varying vec3 vN;
+  void main(){
+    vUv = uv;
+    vN = normalize(mat3(modelMatrix) * normal);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    wp.xyz += vN * uLen * uLayer;                 // 往法線方向長出去
+    wp.y   -= uLen * 0.5 * uLayer * uLayer;       // 毛尖受重力微微下垂
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+const FUR_FS = `
+  uniform sampler2D uMap, uNoise; uniform vec3 uColor; uniform float uUseMap, uLayer; uniform vec2 uDensity;
+  varying vec2 vUv; varying vec3 vN;
+  void main(){
+    float n = texture2D(uNoise, vUv * uDensity).r;
+    if (uLayer > 0.0 && n < uLayer * 0.92 + 0.06) discard;   // 越外層毛越稀，形成一根根毛尖
+    vec3 base = uUseMap > 0.5 ? texture2D(uMap, vUv).rgb : uColor;
+    vec3 N = normalize(vN);
+    float diff = max(dot(N, normalize(vec3(0.42, 0.85, 0.32))), 0.0);
+    float hemi = 0.5 + 0.5 * N.y;
+    vec3 col = base * (0.6 + 0.32 * hemi + 0.42 * diff);
+    col *= mix(0.74, 1.12, uLayer);                // 毛根暗、毛尖亮
+    gl_FragColor = vec4(col, 1.0);
+  }`;
+function furMat(o, layer){
+  return new THREE.ShaderMaterial({
+    vertexShader: FUR_VS, fragmentShader: FUR_FS,
+    uniforms: {
+      uMap:{value:o.map || WHITE_TEX}, uUseMap:{value:o.map ? 1 : 0}, uColor:{value:new THREE.Color(o.color ?? 0xffffff)},
+      uNoise:{value:FUR_NOISE}, uLayer:{value:layer}, uLen:{value:o.len ?? 0.035},
+      uDensity:{value:new THREE.Vector2(...(o.density || [10,10]))}
+    }
+  });
+}
+function furify(mesh, o){
+  const L = o.layers || 12;
+  mesh.material = furMat(o, 0);
+  for (let i=1;i<=L;i++){
+    const s = new THREE.Mesh(mesh.geometry, furMat(o, i/L));
+    s.castShadow = false; s.renderOrder = 1;
+    mesh.add(s);
+  }
+  return mesh;
+}
+
+/* ---------- 橘貓（短胖腿、毛茸茸、全身橘虎斑；條紋都畫在毛上，不另外黏方塊） ---------- */
+function canvasTex(w, h, draw, wrap=true){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const CAT_ORANGE = '#e5964a', CAT_STRIPE = 'rgba(178,88,32,0.85)';
+let CAT_TEX = null;
+function catTextures(){
+  if (CAT_TEX) return CAT_TEX;
+  // 身體：沿身體長度方向的柔和波浪條紋（畫布上下＝身體前後）
+  const body = canvasTex(128, 256, (g,W,H) => {
+    g.fillStyle = CAT_ORANGE; g.fillRect(0,0,W,H);
+    g.filter = 'blur(3px)'; g.fillStyle = CAT_STRIPE;
+    for (const [y0,h] of [[40,13],[78,11],[114,14],[152,11],[190,13],[222,10]]){
+      g.beginPath(); g.moveTo(0,y0);
+      for (let x=0;x<=W;x+=8) g.lineTo(x, y0 + Math.sin(x*0.09+y0)*5);
+      for (let x=W;x>=0;x-=8) g.lineTo(x, y0 + h + Math.sin(x*0.11+y0)*5);
+      g.closePath(); g.fill();
+    }
+    g.filter = 'blur(10px)'; g.fillStyle = 'rgba(255,215,160,0.35)';      // 肚子那側比較淡
+    g.fillRect(W*0.62, 0, W*0.3, H);
+  });
+  // 頭：額頭 M 字與臉頰條紋直接畫在毛上（球面 u=0.25 是正前方）
+  const head = canvasTex(256, 128, (g,W,H) => {
+    g.fillStyle = CAT_ORANGE; g.fillRect(0,0,W,H);
+    g.filter = 'blur(2px)'; g.strokeStyle = CAT_STRIPE; g.lineCap = 'round';
+    const cx = W*0.25;
+    g.lineWidth = 4;
+    for (const dx of [-13,-4.5,4.5,13]){ g.beginPath(); g.moveTo(cx+dx*0.55, 20); g.quadraticCurveTo(cx+dx*1.05, 34, cx+dx*0.8, 47); g.stroke(); }
+    g.lineWidth = 3.5;
+    for (const s of [-1,1]) for (const k of [0,1]){ g.beginPath(); g.moveTo(cx+s*28, 60+k*9); g.quadraticCurveTo(cx+s*38, 56+k*9, cx+s*48, 58+k*9); g.stroke(); }
+    g.filter = 'blur(8px)'; g.fillStyle = 'rgba(190,100,40,0.35)'; g.fillRect(0,0,W,18);
+  }, false);
+  // 尾巴：一圈圈環紋（畫布左右＝尾巴根到尖）
+  const tail = canvasTex(128, 16, (g,W,H) => {
+    g.fillStyle = CAT_ORANGE; g.fillRect(0,0,W,H);
+    g.filter = 'blur(2px)'; g.fillStyle = CAT_STRIPE;
+    for (const x of [26,48,68,86,102]) g.fillRect(x, -4, 8, H+8);
+    g.fillRect(114, -4, 20, H+8);
+  });
+  // 腳：幾道淡淡橫紋
+  const leg = canvasTex(32, 64, (g,W,H) => {
+    g.fillStyle = CAT_ORANGE; g.fillRect(0,0,W,H);
+    g.filter = 'blur(2px)'; g.fillStyle = 'rgba(178,88,32,0.6)';
+    for (const y of [14,30]) g.fillRect(-4, y, W+8, 6);
+  });
+  return CAT_TEX = {body, head, tail, leg};
+}
+function buildCat(){
+  const T = catTextures();
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const add = (g, m, x=0,y=0,z=0, parent=body, shadow=true) => { const me=new THREE.Mesh(g,m); me.position.set(x,y,z); me.castShadow=shadow; parent.add(me); return me; };
+  const tmp = new THREE.MeshBasicMaterial();
+  const ORANGE = 0xe5964a, CREAM = 0xf7dcb6;
+  const pinkM   = new THREE.MeshLambertMaterial({color:0xf09aa0});
+  const earInM  = new THREE.MeshLambertMaterial({color:0xf3b8aa});
+  const earOutM = new THREE.MeshLambertMaterial({color:ORANGE});
+  const eyeM2   = new THREE.MeshPhongMaterial({color:0xc9a83c, shininess:100, specular:0xffffff});
+  const pupilM  = new THREE.MeshBasicMaterial({color:0x111111});
+  const shineM  = new THREE.MeshBasicMaterial({color:0xffffff});
+  const whiskM  = new THREE.MeshBasicMaterial({color:0xffffff});
+  const fur = (geo, o, x,y,z, parent=body) => furify(add(geo, tmp, x,y,z, parent), o);
+
+  // 身體：車旋曲線（胸寬、腰稍細、臀圓），沿 z 軸
+  const prof = [[0,-0.43],[0.1,-0.42],[0.17,-0.37],[0.205,-0.27],[0.2,-0.12],[0.185,0.02],[0.195,0.16],[0.21,0.26],[0.18,0.34],[0.09,0.4],[0,0.41]]
+    .map(p => new THREE.Vector2(p[0], p[1]));
+  const torsoGeo = new THREE.LatheGeometry(prof, 32); torsoGeo.rotateX(Math.PI/2);
+  const torso = fur(torsoGeo, {map:T.body, len:0.05, density:[14,9]}, 0,0.56,-0.02);
+  torso.scale.set(0.95,1.05,1);
+  const belly = fur(new THREE.SphereGeometry(0.16,20,14), {color:CREAM, len:0.045, density:[10,10]}, 0,0.45,0.02); belly.scale.set(0.9,0.55,2.0);
+  fur(new THREE.SphereGeometry(0.13,18,12), {color:CREAM, len:0.045, density:[10,10]}, 0,0.5,0.3).scale.set(0.95,1.05,0.8);   // 胸口
+  // 脖子
+  const neck = fur(new THREE.CylinderGeometry(0.12,0.16,0.28,18), {color:ORANGE, len:0.045, density:[10,6]}, 0,0.7,0.32); neck.rotation.x = 0.8;
+  // 頭
+  const head = new THREE.Group(); head.position.set(0,0.88,0.44); head.scale.setScalar(1.18); body.add(head);
+  fur(new THREE.SphereGeometry(0.19,32,24), {map:T.head, len:0.028, density:[22,12]}, 0,0,0, head).scale.set(1.04,0.92,0.95);
+  for (const s of [-1,1]) fur(new THREE.SphereGeometry(0.075,16,12), {color:CREAM, len:0.02, density:[10,8]}, s*0.048,-0.065,0.13, head).scale.set(1,0.78,0.85);  // 口鼻兩側
+  fur(new THREE.SphereGeometry(0.065,14,10), {color:CREAM, len:0.02, density:[10,8]}, 0,-0.115,0.1, head).scale.set(1.1,0.6,1);   // 下巴
+  for (const s of [-1,1]) fur(new THREE.SphereGeometry(0.07,14,10), {color:ORANGE, len:0.035, density:[8,8]}, s*0.15,-0.06,0.03, head).scale.set(0.8,1,1);  // 腮毛
+  const nose = add(new THREE.SphereGeometry(0.022,12,10), pinkM, 0,-0.022,0.205, head, false); nose.scale.set(1.25,0.75,0.8);
+  const mouth = add(new THREE.TorusGeometry(0.014,0.004,4,10,Math.PI), new THREE.MeshBasicMaterial({color:0x6a3a30}), 0,-0.074,0.198, head, false); mouth.rotation.z = Math.PI;
+  for (const s of [-1,1]){
+    const eye = add(new THREE.SphereGeometry(0.043,18,14), eyeM2, s*0.068,0.028,0.152, head, false); eye.scale.set(1.12,0.92,0.55); eye.rotation.z = s*0.22;
+    const pupil = add(new THREE.SphereGeometry(0.022,10,8), pupilM, s*0.068,0.028,0.175, head, false); pupil.scale.set(0.5,1.2,0.4);
+    add(new THREE.SphereGeometry(0.009,6,6), shineM, s*0.078,0.046,0.184, head, false);
+    const ear = new THREE.Group(); ear.position.set(s*0.105,0.13,-0.01); ear.rotation.set(-0.1, s*0.15, -s*0.32); head.add(ear);
+    const outer = add(new THREE.ConeGeometry(0.08,0.19,16), earOutM, 0,0.08,0, ear); outer.scale.z = 0.5;
+    const inner = add(new THREE.ConeGeometry(0.055,0.14,16), earInM, 0,0.065,0.016, ear, false); inner.scale.z = 0.35;
+    for (let i=0;i<3;i++){
+      const w = add(new THREE.CylinderGeometry(0.0018,0.0012,0.2,4), whiskM, s*0.14,-0.06+i*0.017,0.16, head, false);
+      w.rotation.z = Math.PI/2 + s*(0.1 - i*0.12); w.rotation.y = -s*0.3;
+    }
+  }
+  // 前腳（動畫用 arms）：短、粗
+  const arms = [];
+  for (const s of [-1,1]){
+    const piv = new THREE.Group(); piv.position.set(s*0.105,0.43,0.27); body.add(piv);
+    fur(new THREE.CylinderGeometry(0.068,0.062,0.36,16), {map:T.leg, len:0.03, density:[8,8]}, 0,-0.18,0, piv);
+    fur(new THREE.SphereGeometry(0.072,16,12), {color:CREAM, len:0.025, density:[8,8]}, 0,-0.38,0.025, piv).scale.set(1,0.6,1.25);
+    arms.push(piv);
+  }
+  // 後腳（動畫用 legs）：圓圓的大腿 + 短粗小腿
+  const legs = [];
+  for (const s of [-1,1]){
+    const piv = new THREE.Group(); piv.position.set(s*0.115,0.46,-0.3); body.add(piv);
+    fur(new THREE.SphereGeometry(0.12,18,14), {color:ORANGE, len:0.04, density:[10,10]}, 0,-0.03,0.0, piv).scale.set(0.8,1.25,1.1);
+    fur(new THREE.CylinderGeometry(0.064,0.058,0.32,16), {map:T.leg, len:0.03, density:[8,8]}, 0,-0.24,-0.02, piv);
+    fur(new THREE.SphereGeometry(0.07,16,12), {color:CREAM, len:0.025, density:[8,8]}, 0,-0.41,0.01, piv).scale.set(1,0.6,1.3);
+    legs.push(piv);
+  }
+  // 尾巴（動畫用 hair：會擺動）：平滑的彎曲管子，毛蓬一點
+  const tail = new THREE.Group(); tail.position.set(0,0.6,-0.42); body.add(tail);
+  const curve = new THREE.CatmullRomCurve3([[0,0,0],[0,0.02,-0.14],[0,0.1,-0.28],[0,0.28,-0.38],[0,0.48,-0.38],[0,0.6,-0.3]].map(p=>new THREE.Vector3(...p)));
+  fur(new THREE.TubeGeometry(curve, 40, 0.045, 12, false), {map:T.tail, len:0.04, density:[24,6]}, 0,0,0, tail);
+  fur(new THREE.SphereGeometry(0.045,12,10), {color:0xb35a22, len:0.035, density:[6,6]}, 0,0.6,-0.3, tail);   // 尾尖
+  // 腰間繩圈
+  const coil = add(new THREE.TorusGeometry(0.08,0.025,6,14), new THREE.MeshLambertMaterial({color:0xb5803a}), 0.22,0.56,-0.05);
+  coil.rotation.y = Math.PI/2;
+  root.userData = {body, head, hair:tail, arms, legs};
+  return root;
+}
+
+/* ---------- 雲朵小狗（原創：蓬蓬雲朵身體、深藍描邊、點點眼、粉紅腮紅、黃色星星髮夾、小立耳） ---------- */
+const TOON_GRAD = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([150, 215, 255]), 3, 1, THREE.LuminanceFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+})();
+const OUTLINE_M = new THREE.MeshBasicMaterial({color:0x4a5486, side:THREE.BackSide});
+function buildCloudDog(){
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const whiteM = new THREE.MeshToonMaterial({color:0xffffff, gradientMap:TOON_GRAD});
+  const pinkM  = new THREE.MeshBasicMaterial({color:0xffb6c9});
+  const navyM  = new THREE.MeshBasicMaterial({color:0x3f4878});
+  const starM  = new THREE.MeshToonMaterial({color:0xffd75a, gradientMap:TOON_GRAD});
+  const shineM = new THREE.MeshBasicMaterial({color:0xffffff});
+  // 加一層往外擴、只畫背面的深藍殼，做出卡通描邊
+  const outline = (mesh, k = 1.07) => { const o = new THREE.Mesh(mesh.geometry, OUTLINE_M); o.scale.setScalar(k); mesh.add(o); return mesh; };
+  const puff = (r, x,y,z, sx=1,sy=1,sz=1, parent=body, k=1.07) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), whiteM);
+    m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow = true; parent.add(m);
+    return outline(m, k);
+  };
+  const flat = (geo, mat, x,y,z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); parent.add(m); return m; };
+
+  // 身體：一團蓬蓬的雲
+  puff(0.25, 0,0.47,0, 1,0.85,1.2);
+  for (const [x,y,z,r] of [[0.17,0.5,0.12,0.15],[-0.17,0.5,0.12,0.15],[0.16,0.49,-0.16,0.15],[-0.16,0.49,-0.16,0.15],[0,0.63,0.02,0.16],[0,0.6,-0.22,0.14]])
+    puff(r, x,y,z);
+  // 頭：雲朵形狀的大頭（上緣一顆顆鼓起）
+  // 脖子：不描邊的白色填充，讓頭和身體自然連在一起
+  for (const [x,y,z,r,sx] of [[0,0.68,0.16,0.19,1.25],[0,0.74,0.2,0.16,1.2]]){
+    const n = new THREE.Mesh(new THREE.SphereGeometry(r,24,16), whiteM); n.position.set(x,y,z); n.scale.set(sx,1,1); body.add(n);
+  }
+  const head = new THREE.Group(); head.position.set(0,0.86,0.22); body.add(head);
+  puff(0.26, 0,0,0, 1.12,0.88,0.95, head);
+  for (const [x,y,z,r] of [[0.17,0.11,0,0.13],[-0.17,0.11,0,0.13],[0,0.17,0,0.14],[0.25,-0.02,0,0.115],[-0.25,-0.02,0,0.115],[0.09,0.16,-0.06,0.12],[-0.09,0.16,-0.06,0.12]])
+    puff(r, x,y,z, 1,1,1, head);
+  // 小立耳（短短圓圓、往上翹）
+  for (const s of [-1,1]){
+    const ear = puff(0.075, s*0.2,0.24,-0.02, 0.75,1.15,0.5, head, 1.09);
+    ear.rotation.z = -s*0.45;
+  }
+  // 臉：點點眼、小鼻子、ω 嘴、腮紅（貼在臉前面）
+  const fz = 0.245;
+  for (const s of [-1,1]){
+    flat(new THREE.SphereGeometry(0.026,14,12), navyM, s*0.085,0.02,fz, head).scale.set(1,1.15,0.4);
+    flat(new THREE.SphereGeometry(0.008,8,6), shineM, s*0.078,0.033,fz+0.012, head);
+    const ck = flat(new THREE.CircleGeometry(0.045,20), pinkM, s*0.155,-0.045,fz-0.025, head); ck.scale.set(1.3,0.8,1); ck.rotation.y = s*0.45;
+  }
+  flat(new THREE.SphereGeometry(0.02,12,10), navyM, 0,-0.025,fz+0.01, head).scale.set(1.3,0.85,0.5);     // 鼻子
+  for (const s of [-1,1]){                                                                                  // ω 嘴
+    const m = flat(new THREE.TorusGeometry(0.018,0.005,6,12,Math.PI), navyM, s*0.018,-0.058,fz+0.002, head); m.rotation.z = Math.PI;
+  }
+  // 黃色星星髮夾
+  const shape = new THREE.Shape();
+  for (let i=0;i<10;i++){ const a = Math.PI/2 + i*Math.PI/5, r = i%2 ? 0.035 : 0.075; const x = Math.cos(a)*r, y = Math.sin(a)*r; i ? shape.lineTo(x,y) : shape.moveTo(x,y); }
+  const starGeo = new THREE.ExtrudeGeometry(shape, {depth:0.03, bevelEnabled:true, bevelSize:0.008, bevelThickness:0.008, bevelSegments:2}); starGeo.center();
+  const star = new THREE.Mesh(starGeo, starM); star.position.set(0.19,0.25,0.07); star.rotation.set(-0.2,0.3,-0.25); star.castShadow = true; head.add(star);
+  outline(star, 1.12);
+  // 四隻短短的腳（前腳 arms、後腳 legs，給走路動畫用）
+  const arms = [], legs = [];
+  for (const s of [-1,1]){
+    for (const [list, z] of [[arms, 0.17],[legs, -0.17]]){
+      const piv = new THREE.Group(); piv.position.set(s*0.13,0.3,z); body.add(piv);
+      // 腳往上延伸進身體裡，接縫藏在身體內，看起來就是連在一起的
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.3,20), whiteM); leg.position.y = -0.03; leg.castShadow = true; piv.add(leg); outline(leg, 1.1);
+      puff(0.075, 0,-0.2,0.015, 1,0.75,1.15, piv, 1.1);
+      list.push(piv);
+    }
+  }
+  // 雲朵小尾巴（動畫用 hair：會搖）
+  const tail = new THREE.Group(); tail.position.set(0,0.6,-0.36); body.add(tail);
+  puff(0.08, 0,0.03,-0.02, 1,1,1, tail, 1.1); puff(0.06, 0,0.11,-0.06, 1,1,1, tail, 1.12);
+  root.userData = {body, head, hair:tail, arms, legs};
+  return root;
+}
+
+/* ---------- 玩家名稱 ---------- */
+function playerName(){
+  const el = document.getElementById('playerName');
+  return (el && el.value.trim()) || '玩家';
+}
+(function initName(){
+  const el = document.getElementById('playerName');
+  try{ el.value = localStorage.getItem('bangjiName') || ''; }catch(_){}
+  el.addEventListener('input', () => {
+    document.getElementById('tagName').textContent = playerName();
+    try{ localStorage.setItem('bangjiName', el.value.trim()); }catch(_){}
+  });
+})();
+
+/* ---------- 角色卡圖片：直接把 3D 角色拍成大頭照 ---------- */
+const portrait = (() => {
+  const W = 220, H = 260;
+  let r = null;
+  try{ r = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true}); r.setPixelRatio(1); r.setSize(W,H); }catch(_){ return () => {}; }
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7aa8, 1.0));
+  const key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(2,4,6); sc.add(key);
+  const cam = new THREE.PerspectiveCamera(30, W/H, 0.05, 50);
+  return (obj, img) => {
+    const holder = new THREE.Group(); holder.rotation.y = -0.28; holder.add(obj); sc.add(holder);
+    const ud = obj.userData || {};
+    if (ud.pointArm && ud.arms){ ud.arms[0].rotation.x = -0.8; ud.arms[0].rotation.z = 0.2; }
+    holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(holder);
+    const h = box.max.y - box.min.y, cx = (box.min.x+box.max.x)/2, cz = (box.min.z+box.max.z)/2;
+    // 原本的上半身構圖；只在左右會被切到時（大頭、耳朵、腮毛）把鏡頭拉遠一點
+    const ty = box.min.y + h*0.72;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
+    const upper = ud.head ? new THREE.Box3().setFromObject(ud.head) : box.clone();   // 會被切到的是頭（耳朵、腮毛、雲朵鼓包）
+    const halfW = Math.max(cx - upper.min.x, upper.max.x - cx) * 1.04;  // 左右各留一點邊
+    let dist = h*1.22;                                   // 拉近一點讓角色大一些
+    dist = Math.max(dist, halfW/(tanHalf*cam.aspect) + (upper.max.z - cz));
+    dist = Math.max(dist, (box.max.y - ty) / (tanHalf*0.9));                 // 頭頂也不超出卡片上緣
+    cam.position.set(cx, ty + h*0.04, cz + dist); cam.lookAt(cx, ty, cz);
+    r.render(sc, cam);
+    img.src = r.domElement.toDataURL('image/png');
+    sc.remove(holder); holder.remove(obj);
+  };
+})();
+
+const CHARS = {
+  // 角色只有外觀不同，能力完全相同
+  queen:{name:'角色 1', build:buildGirl},
+  diva: {name:'角色 2', glb:'assets/diva.glb',
+         build:() => buildGirl({dress:0xf6f1e2, hair:0x15111a, belt:0xf6f1e2, boot:0xf2efe8, iris:0x3a2418, mic:true, headband:true})},
+  cat:  {name:'角色 3', build:buildCat},
+  dog:  {name:'角色 4', build:buildCloudDog}
+};
+const avatars = {};
+let avatar = null, charKey = 'queen';
+try{ const s = localStorage.getItem('bangjiChar'); if (CHARS[s]) charKey = s; }catch(_){}
+const player = {
+  pos: new THREE.Vector3(0,0,6), face: Math.PI, speed: PLAYER_SPEED, r: 0.5, lassoR: LASSO_R,
+  cd: 0, walkT: 0, moving: false, mv: new THREE.Vector2()
+};
+function setChar(k){
+  if (!CHARS[k]) return;
+  charKey = k;
+  if (avatar) scene.remove(avatar);
+  avatar = avatars[k] || (avatars[k] = CHARS[k].build());
+  avatar.position.set(player.pos.x,0,player.pos.z); avatar.rotation.y = player.face;
+  scene.add(avatar);
+  player.speed = PLAYER_SPEED; player.lassoR = LASSO_R;
+  document.getElementById('tagName').textContent = playerName();
+  document.querySelectorAll('.charCard').forEach(el => el.classList.toggle('sel', el.dataset.char===k));
+  try{ localStorage.setItem('bangjiChar', k); }catch(_){}
+}
+setChar(charKey);
+function renderCards(){
+  document.querySelectorAll('.charCard').forEach(el => {
+    const k = el.dataset.char, img = el.querySelector('.pimg');
+    if (!CHARS[k] || !img || el.dataset.real) return;     // 已換成擬真模型照片的就不覆蓋
+    img.alt = CHARS[k].name; portrait(CHARS[k].build(), img);
+  });
+}
+renderCards();
+// 臉部照片等貼圖是非同步載入的，載完再拍一次
+let cardsRefreshed = false;
+THREE.DefaultLoadingManager.onLoad = () => { if (!cardsRefreshed){ cardsRefreshed = true; setTimeout(renderCards, 50); } };
+setTimeout(renderCards, 1500);
+
+/* ---------- 擬真 3D 模型：把 assets/diva.glb 放進資料夾就會自動換上 ---------- */
+function loadRealModel(key, file){
+  if (!THREE.GLTFLoader || !location.protocol.startsWith('http')) return;   // 需用本機伺服器開啟
+  new THREE.GLTFLoader().load(file, gltf => {
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3());
+    model.scale.setScalar(2.1 / (size.y || 1));                       // 身高統一約 2.1
+    box.setFromObject(model);
+    const c = box.getCenter(new THREE.Vector3());
+    model.position.set(-c.x, -box.min.y, -c.z);                          // 腳踩地、置中
+    model.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+    const cardImg = document.querySelector(`.charCard[data-char="${key}"] .pimg`);
+    if (cardImg){ portrait(model, cardImg); cardImg.closest('.charCard').dataset.real = '1'; }   // 角色卡也換成擬真模型的照片
+    const root = new THREE.Group(); root.add(model);
+    const G = () => new THREE.Group();
+    const ud = {body:G(), head:G(), hair:G(), arms:[G(),G()], legs:[G(),G()], gltf:true};
+    if (gltf.animations.length){
+      ud.mixer = new THREE.AnimationMixer(model);
+      const find = re => gltf.animations.find(a => re.test(a.name));
+      const idle = find(/idle|stand|breath/i), run = find(/run|walk|jog/i) || gltf.animations[0];
+      if (idle && idle !== run) ud.actIdle = ud.mixer.clipAction(idle);
+      ud.actRun = ud.mixer.clipAction(run);
+    }
+    root.userData = ud;
+    if (avatar === avatars[key]) scene.remove(avatar);
+    avatars[key] = root;
+    if (charKey === key){ avatar = null; setChar(key); }
+    console.info(`已載入擬真模型 ${file}，動畫：`, gltf.animations.map(a=>a.name).join(', ') || '無');
+  }, undefined, () => { /* 沒有模型檔就沿用內建造型 */ });
+}
+for (const k in CHARS) if (CHARS[k].glb) loadRealModel(k, CHARS[k].glb);
+// 腳下黃色範圍圈（致敬截圖）
+const ringM = new THREE.MeshBasicMaterial({color:0xffd23f, transparent:true, opacity:0.85, side:THREE.DoubleSide});
+const pRing = new THREE.Mesh(new THREE.RingGeometry(0.72,0.86,40), ringM); pRing.rotation.x=-Math.PI/2; pRing.position.y=0.04; scene.add(pRing);
+const pRing2 = new THREE.Mesh(new THREE.CircleGeometry(0.72,32), new THREE.MeshBasicMaterial({color:0x6ad2ff,transparent:true,opacity:0.25})); pRing2.rotation.x=-Math.PI/2; pRing2.position.y=0.035; scene.add(pRing2);
+
+/* ================= 雞 ================= */
+const CG = {
+  body:new THREE.SphereGeometry(0.45,16,12), head:new THREE.SphereGeometry(0.24,14,10),
+  beak:new THREE.ConeGeometry(0.09,0.22,8), comb:new THREE.SphereGeometry(0.07,8,6),
+  eye:new THREE.SphereGeometry(0.035,8,6), wing:new THREE.SphereGeometry(0.3,10,8),
+  tail:new THREE.ConeGeometry(0.13,0.45,8), leg:new THREE.CylinderGeometry(0.035,0.035,0.32,6),
+  foot:new THREE.BoxGeometry(0.16,0.04,0.22), alert:new THREE.RingGeometry(0.62,0.78,28),
+  rope:new THREE.TorusGeometry(0.5,0.05,6,20)
+};
+const cm = {
+  white:{body:new THREE.MeshLambertMaterial({color:0xffffff}), wing:new THREE.MeshLambertMaterial({color:0xefe6d8}), tail:new THREE.MeshLambertMaterial({color:0xf2eadf})},
+  black:{body:new THREE.MeshLambertMaterial({color:0x3a3a52}), wing:new THREE.MeshLambertMaterial({color:0x2a2a40}), tail:new THREE.MeshLambertMaterial({color:0x4d9a7a})},
+  gold:{body:new THREE.MeshLambertMaterial({color:0xffd23f,emissive:0x6a4400}), wing:new THREE.MeshLambertMaterial({color:0xffb81f,emissive:0x5a3600}), tail:new THREE.MeshLambertMaterial({color:0xff9f1a,emissive:0x5a3000})}
+};
+const beakM = new THREE.MeshLambertMaterial({color:0xff9d1a});
+const redM  = new THREE.MeshLambertMaterial({color:0xe5253a});
+const silkieCombM = new THREE.MeshLambertMaterial({color:0x4a1a44});
+const silkieLegM  = new THREE.MeshLambertMaterial({color:0x3a3a46});
+const eyeM  = new THREE.MeshBasicMaterial({color:0x151515});
+const alertM= new THREE.MeshBasicMaterial({color:0xff3b3b, transparent:true, opacity:0.8, side:THREE.DoubleSide});
+const ropeM = new THREE.MeshLambertMaterial({color:0xb5803a});
+const TYPES = {
+  white:{pts:1, speed:6.7, fleeR:8.0,  scale:1.0, name:'白雞'},
+  black:{pts:2, speed:7.3, fleeR:9.0,  scale:1.05, name:'烏骨雞'},
+  gold: {pts:3, speed:8.2, fleeR:10.5, scale:1.12, name:'金雞'}
+};
+
+function buildChicken(type){
+  const m = cm[type];
+  const root = new THREE.Group();
+  const bodyG = new THREE.Group(); bodyG.position.y = 0.62; root.add(bodyG);
+  const mk = (g,mat,x,y,z,parent) => { const me=new THREE.Mesh(g,mat); me.position.set(x,y,z); me.castShadow=true; parent.add(me); return me; };
+  mk(CG.body, m.body, 0,0,0, bodyG).scale.set(1,0.9,1.2);
+  const headG = new THREE.Group(); headG.position.set(0,0.42,0.42); bodyG.add(headG);
+  mk(CG.head, m.body, 0,0,0, headG);
+  const beak = mk(CG.beak, beakM, 0,-0.03,0.25, headG); beak.rotation.x = Math.PI/2;
+  const silkie = type==='black';                                   // 烏骨雞：深紫黑雞冠、深色腳、頭頂一撮蓬毛
+  const combM = silkie ? silkieCombM : redM, legM = silkie ? silkieLegM : beakM;
+  mk(CG.comb, combM, 0,0.24,0.06, headG); mk(CG.comb, combM, 0,0.27,-0.03, headG).scale.setScalar(0.85); mk(CG.comb, combM, 0,0.22,-0.1, headG).scale.setScalar(0.7);
+  mk(CG.comb, combM, 0,-0.17,0.19, headG).scale.set(0.8,1.1,0.8);
+  if (silkie){
+    for (const [x,y,z,s] of [[0,0.3,-0.06,1.6],[-0.09,0.27,-0.1,1.2],[0.09,0.27,-0.1,1.2],[0,0.26,-0.17,1.3]])
+      mk(CG.comb, m.wing, x,y,z, headG).scale.setScalar(s);
+  }
+  for (const s of [-1,1]) mk(CG.eye, eyeM, s*0.14,0.06,0.15, headG);
+  const wings = [];
+  for (const s of [-1,1]){
+    const wp = new THREE.Group(); wp.position.set(s*0.42,0.08,0); bodyG.add(wp);
+    mk(CG.wing, m.wing, s*0.03,-0.08,0, wp).scale.set(0.28,0.72,1.1);
+    wings.push(wp);
+  }
+  for (const k of [-1,0,1]){
+    const t = mk(CG.tail, m.tail, k*0.1,0.18,-0.52, bodyG); t.rotation.x=-0.95; t.rotation.z=-k*0.35;
+  }
+  const legs = [];
+  for (const s of [-1,1]){
+    const lp = new THREE.Group(); lp.position.set(s*0.15,0.36,0.02); root.add(lp);
+    mk(CG.leg, legM, 0,-0.16,0, lp); mk(CG.foot, legM, 0,-0.33,0.05, lp);
+    legs.push(lp);
+  }
+  const alert = new THREE.Mesh(CG.alert, alertM); alert.rotation.x=-Math.PI/2; alert.position.y=0.05; alert.visible=false; root.add(alert);
+  const ropeRing = new THREE.Mesh(CG.rope, ropeM); ropeRing.rotation.x=Math.PI/2; ropeRing.position.y=0.62; ropeRing.visible=false; ropeRing.scale.set(1,1,1); root.add(ropeRing);
+  root.scale.setScalar(TYPES[type].scale);
+  return {root, bodyG, headG, wings, legs, alert, ropeRing};
+}
+
+const chickens = [];
+function spawnPoint(minD){
+  for (let i=0;i<80;i++){
+    const x = rand(-BX+2,BX-2), z = rand(-BZ+2,BZ-2);
+    if (Math.hypot(x-player.pos.x, z-player.pos.z) < minD) continue;
+    if (insideObstacle(x,z,1.0)) continue;
+    return {x,z};
+  }
+  return {x:0,z:-10};
+}
+function spawnChicken(minD=12){
+  const r = Math.random();
+  const type = r<0.08 ? 'gold' : r<0.27 ? 'black' : 'white';
+  const T = TYPES[type];
+  const parts = buildChicken(type);
+  const p = spawnPoint(minD);
+  parts.root.position.set(p.x,0,p.z);
+  scene.add(parts.root);
+  parts.alertRingMesh = parts.alert; delete parts.alert;
+  const c = Object.assign(parts, {
+    type, pts:T.pts, speed:T.speed*rand(0.95,1.05), fleeR:T.fleeR, r:0.42,
+    pos: new THREE.Vector3(p.x,0,p.z), vel: new THREE.Vector3(), face: rand(0,Math.PI*2),
+    state:'wander', timer:rand(0.3,2), wanderMode:'idle', wdir: rand(0,Math.PI*2),
+    side: Math.random()<0.5?-1:1, alert:0, anim:rand(0,10), stuck:0, t:0, grow:0, cluckT:rand(0,2), peck:0
+  });
+  c.root.scale.setScalar(0.01);
+  chickens.push(c);
+  return c;
+}
+
+/* ================= 粒子（羽毛） ================= */
+const feathers = [];
+(function(){
+  const g = new THREE.PlaneGeometry(0.2,0.34);
+  const ms = [0xffffff,0xfff3c4,0xffd0e0].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+  for (let i=0;i<90;i++){
+    const m = new THREE.Mesh(g, ms[i%3]); m.visible=false; scene.add(m);
+    feathers.push({m, life:0, v:new THREE.Vector3(), spin:new THREE.Vector3()});
+  }
+})();
+let featherIdx = 0;
+function burst(pos, n, gold){
+  for (let i=0;i<n;i++){
+    const f = feathers[featherIdx++ % feathers.length];
+    f.life = rand(0.7,1.2); f.m.visible = true; f.m.scale.setScalar(1);
+    f.m.position.set(pos.x, 0.9, pos.z);
+    f.v.set(rand(-4,4), rand(3,8), rand(-4,4));
+    f.spin.set(rand(-8,8),rand(-8,8),rand(-8,8));
+    f.m.material.color.setHex(gold ? [0xffd23f,0xfff3a0,0xffffff][i%3] : [0xffffff,0xfff3c4,0xffd0e0][i%3]);
+  }
+}
+function updateFeathers(dt){
+  for (const f of feathers){
+    if (f.life<=0) continue;
+    f.life -= dt;
+    if (f.life<=0){ f.m.visible=false; continue; }
+    f.v.y -= 9*dt; f.v.multiplyScalar(1-dt*1.2);
+    f.m.position.addScaledVector(f.v, dt);
+    if (f.m.position.y<0.05){ f.m.position.y=0.05; f.v.set(0,0,0); f.spin.multiplyScalar(0.1); }
+    f.m.rotation.x += f.spin.x*dt; f.m.rotation.y += f.spin.y*dt; f.m.rotation.z += f.spin.z*dt;
+    f.m.scale.setScalar(Math.min(1, f.life*2));
+  }
+}
+
+/* ================= 音效 ================= */
+let actx = null, lastCluck = 0;
+function audio(){
+  try{
+    if (!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+    if (actx.state==='suspended') actx.resume();
+  }catch(e){}
+  return actx;
+}
+function tone(freq, dur, type='square', vol=0.06, slideTo=null, delay=0){
+  const a = actx; if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime+delay;
+  o.type = type; o.frequency.setValueAtTime(freq,t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+dur+0.03);
+}
+function sfxCluck(){
+  const n = performance.now(); if (n-lastCluck<220) return; lastCluck=n;
+  const f = rand(480,760);
+  tone(f,0.07,'sawtooth',0.035,f*0.6); tone(f*1.15,0.06,'sawtooth',0.03,f*0.7,0.085);
+}
+function sfxCatch(gold){
+  const base = gold ? [880,1175,1480,1760,2349] : [660,880,1100,1320];
+  base.forEach((f,i)=>tone(f,0.13,'triangle',0.09,null,i*0.06));
+  tone(180,0.15,'square',0.05,90);
+}
+function sfxWhoosh(){ tone(260,0.22,'sawtooth',0.05,1400); }
+function sfxTick(){ tone(1000,0.08,'square',0.04); }
+function sfxEnd(){ [784,659,523,392].forEach((f,i)=>tone(f,0.25,'triangle',0.1,null,i*0.15)); }
+/* ---------- 背景音樂：原創 8 小節農場小曲，用合成器即時演奏、無限循環 ---------- */
+const Music = (() => {
+  const mf = m => 440 * Math.pow(2, (m-69)/12);
+  // 主旋律（每格一個八分音符，0 = 休止）
+  const MEL = [
+    72,0,76,0,79,0,76,79,   81,0,79,76,74,0,72,0,
+    74,0,76,0,79,81,79,76,  74,74,72,0,67,0,0,0,
+    72,0,76,0,79,0,84,0,    81,79,76,79,81,0,79,0,
+    76,0,74,76,79,76,74,72, 74,0,76,0,72,0,0,0
+  ];
+  const ROOTS = [48,53,55,48,48,53,55,48];          // C F G C | C F G C
+  let muted = false; try{ muted = localStorage.getItem('bangjiMusic') === 'off'; }catch(_){}
+  let on = false, timer = null, nextT = 0, step = 0, master = null, noiseBuf = null;
+  let rate = 1;                                      // 最後 10 秒會加快
+  function note(freq, t, dur, type, vol){
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.02);
+  }
+  function hat(t, vol){
+    if (!noiseBuf){ noiseBuf = actx.createBuffer(1, actx.sampleRate*0.05, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1; }
+    const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 7000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t+0.04);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+0.05);
+  }
+  function kick(t){
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t+0.12);
+    g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.0001, t+0.16);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+0.18);
+  }
+  function playStep(i, t, stepDur){
+    const bar = Math.floor(i/8), pos = i%8, root = ROOTS[bar];
+    if (MEL[i]) note(mf(MEL[i]), t, stepDur*0.95, 'square', 0.03);                 // 主旋律
+    if (MEL[i] && pos%2===0) note(mf(MEL[i]-12), t, stepDur*0.8, 'triangle', 0.02); // 低八度加厚
+    if (pos%2===0) note(mf(pos%4===0 ? root : root+7), t, stepDur*1.7, 'triangle', 0.09);   // 跳跳的貝斯
+    if (pos===2 || pos===6) [root+12+4, root+12+7].forEach(m => note(mf(m), t, stepDur*0.6, 'square', 0.012));  // 反拍和弦
+    if (pos%2===1) hat(t, 0.025);
+    if (pos===0 || pos===4) kick(t);
+  }
+  function tick(){
+    if (!on || !actx) return;
+    const stepDur = 60/132/2/rate;
+    while (nextT < actx.currentTime + 0.15){ playStep(step, nextT, stepDur); nextT += stepDur; step = (step+1) % MEL.length; }
+  }
+  return {
+    start(delay = 0, restart = false){
+      if (!actx || on) return;
+      if (restart){ step = 0; rate = 1; }
+      master = actx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(actx.destination);
+      on = true; nextT = actx.currentTime + 0.05 + delay;
+      timer = setInterval(tick, 25); tick();
+    },
+    stop(){
+      if (!on) return;
+      on = false; clearInterval(timer);
+      const m = master; if (m){ m.gain.setTargetAtTime(0, actx.currentTime, 0.03); setTimeout(() => m.disconnect(), 300); }
+      master = null;
+    },
+    setRate(r){ rate = r; },
+    get muted(){ return muted; },
+    toggle(){
+      muted = !muted;
+      try{ localStorage.setItem('bangjiMusic', muted ? 'off' : 'on'); }catch(_){}
+      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, actx.currentTime, 0.03);
+      return muted;
+    }
+  };
+})();
+
+// 開場音效（assets/start.mp4，每局開始時播一次）
+const startSfx = new Audio('assets/start.mp4');
+startSfx.preload = 'auto';
+function playStartSfx(){
+  try{ startSfx.pause(); startSfx.currentTime = 0; const p = startSfx.play(); if (p && p.catch) p.catch(()=>{}); }catch(_){}
+}
+// 綁到特定雞的音效：金雞 assets/gold.mp4、烏骨雞 assets/black.mp4
+function makeCatchSfx(src){
+  const a = new Audio(src); a.preload = 'auto';
+  let unlocked = false;
+  return {
+    unlock(){                      // 手機要在點擊當下播放過一次才允許之後自動播，所以開局時先靜音播一下
+      if (unlocked) return;
+      try{
+        a.muted = true;
+        const p = a.play();
+        const done = () => { a.pause(); a.currentTime = 0; a.muted = false; unlocked = true; };
+        if (p && p.then) p.then(done).catch(()=>{ a.muted = false; }); else done();
+      }catch(_){ a.muted = false; }
+    },
+    play(){
+      try{ a.muted = false; a.pause(); a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(()=>{}); }catch(_){}
+    }
+  };
+}
+const CATCH_SFX = { gold: makeCatchSfx('assets/gold.mp4'), black: makeCatchSfx('assets/black.mp4') };
+function unlockCatchSfx(){ for (const k in CATCH_SFX) CATCH_SFX[k].unlock(); }
+
+/* ================= 輸入 ================= */
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;   // 正在輸入名字時不觸發遊戲按鍵
+  const k = e.key.toLowerCase();
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+  if (!e.repeat){
+    if (k==='p' || k==='escape'){ togglePause(); return; }
+    keys[k]=true; if (k===' ') throwLasso();
+  }
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k]=false; });
+
+const joy = {on:false, id:-1, ox:0, oy:0, x:0, y:0};
+const jz = $('joyZone'), jb = $('joyBase'), jk = $('joyKnob');
+jz.addEventListener('pointerdown', e => {
+  audio();
+  if (e.pointerType === 'mouse'){ onMouseAim(e); if (e.button === 0) throwLasso(); return; }   // 滑鼠點擊＝甩套索
+  joy.on = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0;
+  jb.style.display='block'; jb.style.left=joy.ox+'px'; jb.style.top=joy.oy+'px'; jk.style.transform='translate(0,0)';
+  try{ jz.setPointerCapture(e.pointerId); }catch(_){}
+});
+jz.addEventListener('pointermove', e => {
+  if (!joy.on || e.pointerId!==joy.id) return;
+  let dx = e.clientX-joy.ox, dy = e.clientY-joy.oy; const R = 55, d = Math.hypot(dx,dy);
+  if (d>R){ dx*=R/d; dy*=R/d; }
+  jk.style.transform = `translate(${dx}px,${dy}px)`;
+  joy.x = dx/R; joy.y = dy/R;
+});
+const joyEnd = e => { if (e.pointerId!==joy.id) return; joy.on=false; joy.x=joy.y=0; jb.style.display='none'; };
+jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
+
+/* ---------- 瞄準 ---------- */
+// 電腦：滑鼠指到哪裡就往哪裡甩；手機：按住套索鈕拖曳瞄準，放開甩出；輕點＝自動朝面向方向
+const aim = {mouse:false, sx:0, sy:0, drag:false, dragAngle:0, btnId:-1, bx:0, by:0, lastMove:0};
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), -0.5), aimHit = new THREE.Vector3();
+function onMouseAim(e){ aim.mouse = true; aim.sx = e.clientX; aim.sy = e.clientY; aim.lastMove = performance.now(); }
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') onMouseAim(e); });
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  audio(); onMouseAim(e); throwLasso();
+});
+document.addEventListener('mouseleave', () => { aim.mouse = false; });
+function getAimAngle(){
+  if (aim.drag) return aim.dragAngle;
+  if (aim.mouse){
+    ndc.set(aim.sx/innerWidth*2-1, -(aim.sy/innerHeight)*2+1);
+    raycaster.setFromCamera(ndc, camera);
+    if (raycaster.ray.intersectPlane(groundPlane, aimHit)){
+      const dx = aimHit.x-player.pos.x, dz = aimHit.z-player.pos.z;
+      if (dx*dx+dz*dz > 0.25) return Math.atan2(dx, dz);
+    }
+  }
+  return player.face;
+}
+
+const lassoBtn = $('lasso');
+// 電腦：點按鈕直接甩（朝滑鼠方向）
+lassoBtn.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; e.preventDefault(); audio(); throwLasso(); });
+// 手機：右半邊螢幕任何地方按下 → 出現瞄準搖桿，拖曳瞄準、放開甩出；輕點＝自動朝面向方向
+const az = $('aimZone'), ab = $('aimBase'), ak = $('aimKnob');
+az.addEventListener('pointerdown', e => {
+  e.preventDefault(); audio();
+  if (aim.btnId !== -1) return;
+  aim.btnId = e.pointerId; aim.drag = false; aim.bx = e.clientX; aim.by = e.clientY;
+  ab.style.display = 'block'; ab.style.left = aim.bx+'px'; ab.style.top = aim.by+'px'; ak.style.transform = 'translate(0,0)';
+  try{ az.setPointerCapture(e.pointerId); }catch(_){}
+});
+az.addEventListener('pointermove', e => {
+  if (e.pointerId !== aim.btnId) return;
+  let dx = e.clientX-aim.bx, dy = e.clientY-aim.by; const d = Math.hypot(dx,dy), R = 55;
+  if (d > 14){ aim.drag = true; aim.dragAngle = Math.atan2(dx, dy); }   // 螢幕往上＝場地往前
+  else aim.drag = false;
+  if (d > R){ dx *= R/d; dy *= R/d; }
+  ak.style.transform = `translate(${dx}px,${dy}px)`;
+});
+const aimUp = e => {
+  if (e.pointerId !== aim.btnId) return;
+  aim.btnId = -1; ab.style.display = 'none';
+  if (e.type === 'pointerup') throwLasso();
+  aim.drag = false;
+};
+az.addEventListener('pointerup', aimUp); az.addEventListener('pointercancel', aimUp);
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (isTouch){ document.body.classList.add('touch'); $('hint').style.display='none'; $('lassoLbl').textContent='右半邊拖曳'; }
+
+/* ---------- 手機：全螢幕 + 鎖定橫向 ---------- */
+// 瀏覽器規定全螢幕一定要由使用者的點擊觸發，所以在「進網頁後第一次碰螢幕」時自動進入
+function goFullscreen(){
+  if (!isTouch) return;
+  const el = document.documentElement;
+  const lock = () => { try{ const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(()=>{}); }catch(_){} };
+  if (document.fullscreenElement || document.webkitFullscreenElement){ lock(); return; }
+  try{
+    const req = el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : (el.webkitRequestFullscreen && el.webkitRequestFullscreen());
+    if (req && req.then) req.then(lock).catch(()=>{}); else lock();
+  }catch(_){}
+}
+addEventListener('pointerdown', goFullscreen, true);
+addEventListener('touchend', goFullscreen, true);
+// 遊戲中把手機轉直 → 自動暫停
+function isPortraitPhone(){ return isTouch && innerHeight > innerWidth; }
+addEventListener('resize', () => { if (isPortraitPhone()) pauseGame(); });
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => { if (isPortraitPhone()) pauseGame(); });
+
+/* ================= 套索 ================= */
+const rope = {active:false, t:0, mode:'miss', target:null, from:new THREE.Vector3(), end:new THREE.Vector3(), dir:new THREE.Vector3()};
+const ropeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,1,6), ropeM); ropeMesh.visible=false; ropeMesh.castShadow=true; scene.add(ropeMesh);
+const loopMesh = new THREE.Mesh(new THREE.TorusGeometry(0.55,0.06,6,20), ropeM); loopMesh.rotation.x=Math.PI/2; loopMesh.visible=false; scene.add(loopMesh);
+const UP = new THREE.Vector3(0,1,0);
+function handPos(out){
+  out.set(player.pos.x + Math.sin(player.face)*0.35 + Math.cos(player.face)*0.3, 1.0, player.pos.z + Math.cos(player.face)*0.35 - Math.sin(player.face)*0.3);
+  return out;
+}
+// 線段 (ax,az)→(bx,bz) 第一次碰到障礙物的位置比例 t（0~1），沒碰到回傳 1
+function segmentHitT(ax, az, bx, bz){
+  const dx = bx-ax, dz = bz-az; let best = 1;
+  for (const o of obstacles){
+    let t0 = 0, t1 = 1, ok = true;
+    for (const [p, d, lo, hi] of [[ax, dx, o.x-o.hw, o.x+o.hw], [az, dz, o.z-o.hd, o.z+o.hd]]){
+      if (Math.abs(d) < 1e-9){ if (p < lo || p > hi){ ok = false; break; } continue; }
+      let ta = (lo-p)/d, tb = (hi-p)/d; if (ta > tb){ const s = ta; ta = tb; tb = s; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+      if (t0 > t1){ ok = false; break; }
+    }
+    if (ok && t0 < best) best = t0;
+  }
+  return best;
+}
+// 套索目標：面前、看得到（中間沒有障礙物）、最正前方且最近的那隻
+function pickLassoTarget(ang = getAimAngle()){
+  const fx = Math.sin(ang), fz = Math.cos(ang);
+  let best=null, bs=-9;
+  for (const c of chickens){
+    if (c.state!=='wander' || c.grow<1) continue;
+    const dx=c.pos.x-player.pos.x, dz=c.pos.z-player.pos.z, d=Math.hypot(dx,dz);
+    if (d>player.lassoR) continue;
+    const dot = d<0.01?1:(dx*fx+dz*fz)/d;
+    if (dot<0.78 && d>2) continue;
+    if (segmentHitT(player.pos.x, player.pos.z, c.pos.x, c.pos.z) < 1) continue;   // 被樹叢/木箱擋住
+    const s = dot*2 - d/player.lassoR;
+    if (s>bs){ bs=s; best=c; }
+  }
+  return best;
+}
+// 雞與雞之間互相推開，不會疊在一起
+function separateChickens(){
+  for (let i=0;i<chickens.length;i++){
+    const a = chickens[i];
+    if (a.state==='caught' || a.state==='pulled') continue;
+    for (let j=i+1;j<chickens.length;j++){
+      const b = chickens[j];
+      if (b.state==='caught' || b.state==='pulled') continue;
+      const dx = b.pos.x-a.pos.x, dz = b.pos.z-a.pos.z, d = Math.hypot(dx,dz);
+      const min = (a.r*TYPES[a.type].scale + b.r*TYPES[b.type].scale) * 1.05;
+      if (d < min){
+        const nx = d>1e-4 ? dx/d : Math.cos(i+j), nz = d>1e-4 ? dz/d : Math.sin(i+j);
+        const push = (min-d)/2;
+        a.pos.x -= nx*push; a.pos.z -= nz*push; b.pos.x += nx*push; b.pos.z += nz*push;
+        resolveObstacles(a.pos, a.r); resolveObstacles(b.pos, b.r);
+        a.root.position.x = a.pos.x; a.root.position.z = a.pos.z;
+        b.root.position.x = b.pos.x; b.root.position.z = b.pos.z;
+      }
+    }
+  }
+}
+// 套索目標提示：冷卻好時，在會被套到的那隻雞頭上顯示黃色箭頭
+const markerM = new THREE.MeshBasicMaterial({color:0xffd23f});
+const marker = new THREE.Group();
+const mArrow = new THREE.Mesh(new THREE.ConeGeometry(0.22,0.42,4), markerM); mArrow.rotation.x = Math.PI; marker.add(mArrow);
+const mRing = new THREE.Mesh(new THREE.RingGeometry(0.75,0.92,32), new THREE.MeshBasicMaterial({color:0xffd23f, transparent:true, opacity:0.9, side:THREE.DoubleSide}));
+mRing.rotation.x = -Math.PI/2; scene.add(mRing);
+marker.visible = mRing.visible = false; scene.add(marker);
+// 地面瞄準線（有在瞄準時才顯示）
+const aimLineM = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.45, depthWrite:false});
+const aimLine = new THREE.Group();
+const aimBar = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 1), aimLineM); aimBar.rotation.x = -Math.PI/2; aimLine.add(aimBar);
+const aimTip = new THREE.Mesh(new THREE.CircleGeometry(0.42, 3), aimLineM); aimTip.rotation.x = -Math.PI/2; aimLine.add(aimTip);
+aimLine.visible = false; scene.add(aimLine);
+function updateAimLine(){
+  const active = state==='play' && !rope.active && (aim.drag || aim.mouse);
+  aimLine.visible = active;
+  if (!active) return;
+  const ang = getAimAngle(), fx = Math.sin(ang), fz = Math.cos(ang);
+  const R = player.lassoR*0.85;
+  const L = Math.max(0.6, R * segmentHitT(player.pos.x, player.pos.z, player.pos.x+fx*R, player.pos.z+fz*R));
+  aimLine.position.set(player.pos.x, 0.07, player.pos.z);
+  aimLine.rotation.y = ang;
+  aimBar.position.set(0, 0, 0.6 + (L-0.6)/2); aimBar.scale.y = L-0.6;
+  aimTip.position.set(0, 0, L); aimTip.rotation.z = Math.PI/2;
+  aimLineM.color.setHex(player.cd>0 ? 0x6a6a7a : 0xff2d6f);   // 可甩：亮桃紅；冷卻中：灰
+  aimLineM.opacity = player.cd>0 ? 0.45 : 0.9;
+}
+function updateTargetMarker(){
+  updateAimLine();
+  const t = (state==='play' && player.cd<=0 && !rope.active) ? pickLassoTarget() : null;
+  marker.visible = mRing.visible = !!t;
+  if (!t) return;
+  const now = performance.now()*0.001;
+  marker.position.set(t.pos.x, 1.9 + Math.sin(now*6)*0.12, t.pos.z);
+  mArrow.rotation.y = now*3;
+  mRing.position.set(t.pos.x, 0.06, t.pos.z);
+}
+function throwLasso(){
+  if (state!=='play' || player.cd>0 || rope.active) return;
+  audio(); sfxWhoosh();
+  const ang = getAimAngle();
+  player.face = ang;                                   // 轉身朝瞄準方向甩
+  const fx = Math.sin(ang), fz = Math.cos(ang);
+  const best = pickLassoTarget(ang);
+  rope.active = true; rope.t = 0; handPos(rope.from);
+  if (best){
+    rope.mode='hit'; rope.target=best; best.state='pulled'; best.t=0; player.cd = LASSO_CD;
+  } else {
+    rope.mode='miss'; rope.target=null; rope.dir.set(fx,0,fz); player.cd = 1.2;
+    // 沒套到時，繩子打到障礙物就停住
+    const R = player.lassoR*0.85;
+    rope.maxLen = R * segmentHitT(player.pos.x, player.pos.z, player.pos.x+fx*R, player.pos.z+fz*R);
+  }
+}
+function updateRope(dt){
+  if (!rope.active){ ropeMesh.visible=loopMesh.visible=false; return; }
+  rope.t += dt; handPos(rope.from);
+  let end = rope.end;
+  if (rope.mode==='hit'){
+    if (!rope.target || rope.target.state!=='pulled'){ rope.active=false; return; }
+    end.set(rope.target.pos.x, 0.7, rope.target.pos.z);
+  } else {
+    const T=0.4, k = rope.t<T*0.5 ? rope.t/(T*0.5) : 1-(rope.t-T*0.5)/(T*0.5);
+    if (rope.t>=T){ rope.active=false; return; }
+    const len = (rope.maxLen ?? player.lassoR*0.85)*Math.sin(clamp(k,0,1)*Math.PI/2);
+    end.set(rope.from.x+rope.dir.x*len, 0.9, rope.from.z+rope.dir.z*len);
+  }
+  const dv = new THREE.Vector3().subVectors(end, rope.from), L = dv.length();
+  ropeMesh.visible = loopMesh.visible = true;
+  ropeMesh.position.copy(rope.from).addScaledVector(dv, 0.5);
+  ropeMesh.scale.set(1, Math.max(L,0.01), 1);
+  ropeMesh.quaternion.setFromUnitVectors(UP, dv.clone().normalize());
+  loopMesh.position.copy(end);
+  loopMesh.scale.setScalar(rope.mode==='hit' ? 0.85 : 1);
+}
+
+/* ================= 遊戲狀態 ================= */
+let state = 'menu';
+let score = 0, timeLeft = GAME_TIME, lastTick = 99;
+let best = 0; try{ best = +localStorage.getItem('bangjiBest')||0; }catch(_){}
+let shake = 0;
+
+function floater(pos, text, color){
+  const v = new THREE.Vector3(pos.x, 1.8, pos.z).project(camera);
+  const d = document.createElement('div');
+  d.className = 'floater txt'; d.textContent = text; d.style.color = color||'#fff';
+  d.style.left = ((v.x*0.5+0.5)*innerWidth)+'px'; d.style.top = ((-v.y*0.5+0.5)*innerHeight)+'px';
+  document.body.appendChild(d); setTimeout(()=>d.remove(), 1050);
+}
+
+function catchChicken(c, viaLasso){
+  if (c.state==='caught') return;
+  c.state = 'caught'; c.t = 0; c.ropeRing.visible = true; c.alert = 0; c.alertRingMesh.visible = false; c.vel.set(0,0,0);
+  const pts = c.pts;                 // 白雞 1、烏骨雞 2、金雞 3，沒有其他加成
+  score += pts;
+  const gold = c.type==='gold';
+  floater(c.pos, `+${pts}`, gold ? '#ffe14d' : c.type==='black' ? '#d9b8ff' : '#fff');
+  burst(c.pos, gold ? 26 : 16, gold);
+  sfxCatch(gold);
+  if (CATCH_SFX[c.type]) CATCH_SFX[c.type].play();     // 金雞、烏骨雞各有自己的音效
+  shake = Math.max(shake, gold ? 0.35 : 0.18);
+  if (viaLasso) player.cd = Math.min(player.cd, 0.9);
+}
+
+function updateChicken(c, dt){
+  const p = c.pos;
+  // 出生動畫
+  if (c.grow<1 && c.state!=='caught'){ c.grow = Math.min(1, c.grow+dt*2.5); c.root.scale.setScalar(TYPES[c.type].scale*c.grow); }
+
+  if (c.state==='caught'){
+    c.t += dt;
+    const T = 0.95, k = c.t/T;
+    c.root.position.set(p.x, Math.sin(Math.min(k,1)*Math.PI)*1.8, p.z);
+    c.root.rotation.y += dt*14;
+    c.ropeRing.rotation.z += dt*4;
+    c.root.scale.setScalar(TYPES[c.type].scale*(k>0.7 ? Math.max(0.001,1-(k-0.7)/0.3) : 1));
+    for (const w of c.wings) w.rotation.z = Math.sin(c.t*40)*0.9*(w===c.wings[0]?1:-1);
+    if (c.t>=T){ scene.remove(c.root); c.dead=true; }
+    return;
+  }
+  if (c.state==='pulled'){
+    if (state!=='play'){ c.state='wander'; c.timer=0; }
+    else {
+    const dx=player.pos.x-p.x, dz=player.pos.z-p.z, d=Math.hypot(dx,dz);
+    c.face = Math.atan2(-dx,-dz);
+    if (d<1.1 || c.t>1.5){ catchChicken(c, true); return; }
+    c.t += dt; const sp = 26;
+    p.x += dx/d*sp*dt; p.z += dz/d*sp*dt;
+    c.root.position.set(p.x, Math.sin(c.t*30)*0.12+0.15, p.z);
+    c.root.rotation.y = c.face;
+    for (const w of c.wings) w.rotation.z = Math.sin(c.t*50)*1.0*(w===c.wings[0]?1:-1);
+    return;
+    }
+  }
+
+  const dx = p.x-player.pos.x, dz = p.z-player.pos.z, dist = Math.hypot(dx,dz) || 0.001;
+  if (state==='play' && dist < c.fleeR){ if (c.alert<=0) c.cluckT = 0; c.alert = 1.1; }
+  c.alert -= dt;
+  const fleeing = c.alert > 0;
+  let tx=0, tz=0, spd=0;
+
+  if (fleeing){
+    const nx=dx/dist, nz=dz/dist;
+    let vx = nx + (-nz*c.side)*0.6, vz = nz + (nx*c.side)*0.6;
+    const m = 4.5;
+    if (p.x > BX-m) vx -= (p.x-(BX-m))/m*2.6; if (p.x < -BX+m) vx += (-BX+m-p.x)/m*2.6;
+    if (p.z > BZ-m) vz -= (p.z-(BZ-m))/m*2.6; if (p.z < -BZ+m) vz += (-BZ+m-p.z)/m*2.6;
+    for (const o of obstacles){
+      const cx = clamp(p.x,o.x-o.hw,o.x+o.hw), cz = clamp(p.z,o.z-o.hd,o.z+o.hd);
+      const ox=p.x-cx, oz=p.z-cz, od=Math.hypot(ox,oz);
+      if (od<2.6 && od>0.001){ const w=(1-od/2.6)*2.4; vx += ox/od*w; vz += oz/od*w; }
+    }
+    const L = Math.hypot(vx,vz)||1;
+    spd = c.speed * (dist < c.fleeR*0.6 ? 1 : 0.88);
+    tx = vx/L*spd; tz = vz/L*spd;
+    // 咕咕叫
+    c.cluckT -= dt; if (c.cluckT<=0){ sfxCluck(); c.cluckT = rand(0.8,1.8); }
+  } else {
+    // 平常也一直到處亂跑：大多在小跑，不時衝刺、急轉彎，很少停下來
+    c.timer -= dt;
+    if (c.timer<=0){
+      const r = Math.random();
+      if (r < 0.07){ c.wanderMode='idle'; c.timer=rand(0.25,0.6); }
+      else { c.wanderMode = r < 0.4 ? 'dash' : 'walk'; c.wdir += rand(-1.8,1.8); c.timer = rand(0.5,1.4); }
+    }
+    if (c.wanderMode!=='idle'){
+      c.wdir += Math.sin(c.anim*0.9 + c.side*2)*dt*1.6;          // 走 S 形
+      let ax=Math.sin(c.wdir), az=Math.cos(c.wdir);
+      if (p.x>BX-3) ax=-Math.abs(ax); if (p.x<-BX+3) ax=Math.abs(ax);
+      if (p.z>BZ-3) az=-Math.abs(az); if (p.z<-BZ+3) az=Math.abs(az);
+      for (const o of obstacles){                                  // 繞開障礙物
+        const cx = clamp(p.x,o.x-o.hw,o.x+o.hw), cz = clamp(p.z,o.z-o.hd,o.z+o.hd);
+        const ox=p.x-cx, oz=p.z-cz, od=Math.hypot(ox,oz);
+        if (od<1.8 && od>0.001){ const w=(1-od/1.8)*1.6; ax += ox/od*w; az += oz/od*w; }
+      }
+      const L = Math.hypot(ax,az)||1; ax/=L; az/=L;
+      c.wdir = Math.atan2(ax, az);
+      spd = c.speed * (c.wanderMode==='dash' ? 0.85 : 0.55);
+      tx = ax*spd; tz = az*spd;
+    }
+  }
+  const k = Math.min(1, dt*(fleeing?9:5));
+  c.vel.x += (tx-c.vel.x)*k; c.vel.z += (tz-c.vel.z)*k;
+  const px=p.x, pz=p.z;
+  p.x += c.vel.x*dt; p.z += c.vel.z*dt;
+  resolveObstacles(p, c.r);
+  const moved = Math.hypot(p.x-px, p.z-pz), want = Math.hypot(c.vel.x,c.vel.z)*dt;
+  if (want>0.02 && moved < want*0.4){ c.stuck += dt; if (c.stuck>0.25){ c.side*=-1; c.wdir = rand(0,Math.PI*2); c.stuck=0; } } else c.stuck = Math.max(0,c.stuck-dt);
+  const sp = Math.hypot(c.vel.x,c.vel.z);
+  if (sp>0.4) c.face = angLerp(c.face, Math.atan2(c.vel.x,c.vel.z), Math.min(1,dt*12));
+  else if (fleeing) c.face = angLerp(c.face, Math.atan2(dx,dz), Math.min(1,dt*8));
+
+  // 動畫
+  c.anim += dt*(2+sp*2.1);
+  const run = sp>0.4;
+  const bob = run ? Math.abs(Math.sin(c.anim*2.2))*(fleeing?0.16:0.07) : Math.sin(c.anim*0.8)*0.01;
+  c.root.position.set(p.x, 0, p.z); c.root.rotation.y = c.face;
+  c.bodyG.position.y = 0.62 + bob;
+  c.bodyG.rotation.x = fleeing ? 0.28 : 0;
+  c.legs[0].rotation.x =  run ? Math.sin(c.anim*2.2)*0.9 : 0;
+  c.legs[1].rotation.x =  run ? -Math.sin(c.anim*2.2)*0.9 : 0;
+  c.wings[0].rotation.z =  fleeing ? 0.9+Math.sin(c.anim*5)*0.5 : 0.05;
+  c.wings[1].rotation.z = -(fleeing ? 0.9+Math.sin(c.anim*5)*0.5 : 0.05);
+  if (!run && !fleeing){ c.peck += dt; c.headG.rotation.x = Math.max(0,Math.sin(c.peck*6))*0.6*(Math.sin(c.peck*1.3)>0?1:0); }
+  else c.headG.rotation.x = run ? Math.sin(c.anim*2.2)*0.12 : 0;
+  c.alertRingMesh.visible = c.alert>0;
+  c.alertRingMesh.scale.setScalar(1+Math.sin(performance.now()*0.012)*0.08);
+
+  // 碰到就綁
+  if (state==='play' && Math.hypot(p.x-player.pos.x, p.z-player.pos.z) < 0.95) catchChicken(c, false);
+}
+
+/* ================= 玩家更新 ================= */
+function updatePlayer(dt){
+  let mx=0, mz=0;
+  if (state==='play'){
+    if (keys['w']||keys['arrowup']) mz-=1; if (keys['s']||keys['arrowdown']) mz+=1;
+    if (keys['a']||keys['arrowleft']) mx-=1; if (keys['d']||keys['arrowright']) mx+=1;
+    if (joy.on){ mx += joy.x; mz += joy.y; }
+  }
+  let len = Math.hypot(mx,mz);
+  if (len>1){ mx/=len; mz/=len; len=1; }
+  const moving = len>0.12;
+  const sp = player.speed;
+  const k = Math.min(1, dt*14);
+  player.mv.x += (mx*sp - player.mv.x)*k; player.mv.y += (mz*sp - player.mv.y)*k;
+  player.pos.x += player.mv.x*dt; player.pos.z += player.mv.y*dt;
+  resolveObstacles(player.pos, player.r);
+  if (moving && !rope.active) player.face = angLerp(player.face, Math.atan2(mx,mz), Math.min(1,dt*14));
+  player.moving = moving;
+  player.cd = Math.max(0, player.cd-dt);
+
+  const ud = avatar.userData, spd = Math.hypot(player.mv.x,player.mv.y);
+  player.walkT += dt*(spd*1.9);
+  const sw = Math.sin(player.walkT*1.5)*Math.min(1,spd/4);
+  ud.legs[0].rotation.x = sw*0.8; ud.legs[1].rotation.x = -sw*0.8;
+  ud.arms[0].rotation.x = -sw*0.7; ud.arms[1].rotation.x = sw*0.7;
+  ud.arms[0].rotation.z = 0.1; ud.arms[1].rotation.z = -0.1;
+  if (ud.pointArm){ ud.arms[0].rotation.x = -0.8 + sw*0.1; ud.arms[0].rotation.z = 0.2; }
+  if (rope.active){ ud.arms[1].rotation.x = -2.2 + Math.sin(rope.t*30)*0.4; }
+  const t = performance.now()*0.002;
+  ud.body.position.y = Math.abs(sw)*0.07 + Math.sin(t*2)*0.012;
+  ud.body.rotation.z = sw*0.03;
+  ud.hair.rotation.x = 0.12 + Math.min(0.5,spd*0.05) + Math.sin(player.walkT*1.5+1)*0.08*Math.min(1,spd/3);
+  ud.hair.rotation.z = Math.sin(player.walkT*1.5)*0.06*Math.min(1,spd/3);
+  ud.head.rotation.z = Math.sin(t)*0.03;
+  if (ud.mixer){
+    ud.mixer.update(dt);
+    const want = spd > 0.8 ? ud.actRun : (ud.actIdle || ud.actRun);
+    if (want && ud.cur !== want){ want.reset().fadeIn(0.2).play(); if (ud.cur) ud.cur.fadeOut(0.2); ud.cur = want; }
+    if (!ud.actIdle && ud.actRun) ud.actRun.timeScale = spd > 0.8 ? Math.min(1.4, spd/5) : 0;
+  }
+  avatar.position.set(player.pos.x,0,player.pos.z);
+  avatar.rotation.y = player.face;
+  pRing.position.x = pRing2.position.x = player.pos.x; pRing.position.z = pRing2.position.z = player.pos.z;
+  pRing.scale.setScalar(1+Math.sin(performance.now()*0.006)*0.04);
+  ringM.color.setHex(player.cd>0 ? 0x8a8a96 : 0xffd23f);          // 腳下光圈：灰＝套索冷卻中、黃＝可以甩
+}
+
+/* ================= 相機 / HUD ================= */
+const camTarget = new THREE.Vector3(0,0,6), camPos = new THREE.Vector3(0,17,17);
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect = w/h;
+  const a = camera.aspect;
+  camera.fov = a<1.6 ? 2*Math.atan(Math.tan(THREE.MathUtils.degToRad(20))*1.6/a)*180/Math.PI : 40;
+  camera.fov = Math.min(camera.fov, 56);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+function updateCamera(dt){
+  // 鏡頭跟著主角（看向前方一點），只在很靠近場地邊緣時才停，確保主角不會跑出畫面
+  const lim = BX - (camera.aspect >= 1.6 ? 9 : 6);
+  const tx = clamp(player.pos.x, -lim, lim), tz = clamp(player.pos.z-1.4, -BZ+2.5, BZ-3.6);
+  camTarget.x += (tx-camTarget.x)*Math.min(1,dt*5); camTarget.z += (tz-camTarget.z)*Math.min(1,dt*5);
+  const dist = 1;
+  camera.position.set(camTarget.x, 16.5*dist, camTarget.z+13*dist);
+  if (shake>0){ camera.position.x += rand(-1,1)*shake; camera.position.y += rand(-1,1)*shake; shake = Math.max(0,shake-dt*1.2); }
+  camera.lookAt(camTarget.x, 0.5, camTarget.z);
+  sun.position.set(player.pos.x+10, 22, player.pos.z+8); sun.target.position.set(player.pos.x,0,player.pos.z);
+}
+
+const hud = {score:$('score'), goalFill:$('goalFill'),timeNum:$('timeNum'), timeFill:$('timeFill'), tag:$('tag'), cd:$('lassoCd'), goalTxt:$('goalTxt')};
+const tv = new THREE.Vector3();
+function updateHUD(){
+  hud.score.textContent = score;
+  // 左上：分數條，跟自己的最高紀錄比
+  hud.goalFill.style.width = (best>0 ? Math.min(100, score/best*100) : 0)+'%';
+  const gt = best>0 ? (score>best ? '🎉 新紀錄！' : `最高紀錄 ${best} 分`) : '分數';
+  if (hud.goalTxt.textContent !== gt) hud.goalTxt.textContent = gt;
+  const t = Math.max(0, Math.ceil(timeLeft));
+  hud.timeNum.textContent = t;
+  hud.timeNum.classList.toggle('danger', timeLeft<=10 && state==='play');
+  hud.timeFill.style.width = clamp(timeLeft/GAME_TIME*100,0,100)+'%';
+  const p = player.cd>0 ? (player.cd/LASSO_CD*100) : 0;
+  hud.cd.style.setProperty('--p', Math.min(100,p)+'%');
+  lassoBtn.classList.toggle('cool', player.cd>0);
+  tv.set(player.pos.x, 2.75, player.pos.z).project(camera);
+  hud.tag.style.left = ((tv.x*0.5+0.5)*innerWidth)+'px'; hud.tag.style.top = ((-tv.y*0.5+0.5)*innerHeight)+'px';
+}
+
+/* ================= 遊戲流程 ================= */
+function startGame(){
+  audio();
+  unlockCatchSfx();
+  playStartSfx();
+  Music.stop(); Music.start(1.7, true);        // 開場音效播完再進音樂
+  for (const c of chickens) scene.remove(c.root);
+  chickens.length = 0;
+  score=0; timeLeft=GAME_TIME; lastTick=99;
+  player.pos.set(0,0,6); player.face=Math.PI; player.mv.set(0,0); player.cd=0;
+  camTarget.set(0,0,4.6);
+  for (let i=0;i<CHICKEN_COUNT;i++) spawnChicken(9);
+  rope.active=false;
+  state='play';
+  $('menu').classList.remove('on'); $('over').classList.remove('on'); $('hud').classList.add('on');
+}
+function endGame(){
+  state='over'; Music.stop(); sfxEnd();
+  $('hud').classList.remove('on'); jb.style.display='none'; joy.on=false;
+  $('final').textContent = score;
+  $('overHead').textContent = `時間到！${playerName()} 的分數`;
+  const isNew = score>best && score>0;
+  if (score>best){ best=score; try{ localStorage.setItem('bangjiBest', best); }catch(_){} }
+  $('bestTxt').textContent = isNew ? '🎉 新紀錄！' : '最高紀錄：'+best+' 分';
+  $('over').classList.add('on');
+  submitScore(score);
+}
+function clearInput(){
+  for (const k in keys) keys[k]=false;
+  joy.on=false; joy.x=joy.y=0; jb.style.display='none';
+  aim.btnId=-1; aim.drag=false; ab.style.display='none';
+}
+function pauseGame(){
+  if (state!=='play') return;
+  state='paused'; clearInput();
+  try{ startSfx.pause(); }catch(_){}
+  Music.stop();
+  $('pauseInfo').textContent = `目前 ${score} 分 ・ 剩下 ${Math.ceil(timeLeft)} 秒`;
+  $('pause').classList.add('on');
+}
+function resumeGame(){
+  if (state!=='paused') return;
+  audio(); clearInput();
+  Music.start(0.1);
+  $('pause').classList.remove('on');
+  last = performance.now();
+  state='play';
+}
+function togglePause(){ if (state==='play') pauseGame(); else if (state==='paused') resumeGame(); }
+function goHome(){
+  Music.stop();
+  $('pause').classList.remove('on'); $('hud').classList.remove('on'); $('over').classList.remove('on');
+  clearInput(); rope.active=false; state='menu';
+  $('menu').classList.add('on');
+}
+document.querySelectorAll('.charCard').forEach(el => el.addEventListener('click', () => setChar(el.dataset.char)));
+$('startBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', startGame);
+$('overHomeBtn').addEventListener('click', goHome);
+
+/* ---------- 線上排行榜 ---------- */
+let lastSubmitted = null;      // 這局上傳的那筆，排行榜上會標亮
+async function submitScore(s){
+  const el = $('worldRank');
+  if (!LEADERBOARD_URL){ el.textContent = ''; return; }
+  el.textContent = '🌐 上傳分數中…';
+  try{
+    const res = await fetch(LEADERBOARD_URL + '/scores', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name: playerName(), score: s, char: charKey})
+    });
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    lastSubmitted = {name: playerName(), score: s};
+    el.textContent = `🌐 全服第 ${d.rank} 名（共 ${d.total} 筆紀錄）`;
+  }catch(_){ el.textContent = '🌐 排行榜連線失敗，分數沒有上傳'; }
+}
+async function openBoard(){
+  const list = $('boardList');
+  $('board').classList.add('on');
+  if (!LEADERBOARD_URL){ list.textContent = '排行榜還沒設定好（尚未部署伺服器）'; return; }
+  list.textContent = '載入中…';
+  try{
+    const res = await fetch(LEADERBOARD_URL + '/scores?limit=50');
+    if (!res.ok) throw new Error(res.status);
+    const {scores} = await res.json();
+    list.textContent = '';
+    if (!scores.length){ list.textContent = '還沒有人上榜，快來搶第一！'; return; }
+    let marked = false;
+    scores.forEach((row, i) => {
+      const r = document.createElement('div'); r.className = 'boardRow';
+      if (!marked && lastSubmitted && row.name === lastSubmitted.name && row.score === lastSubmitted.score){ r.classList.add('me'); marked = true; }
+      const medal = ['🥇','🥈','🥉'][i] || (i+1);
+      for (const [cls, txt] of [['r', medal], ['n', row.name], ['s', row.score + ' 分']]){
+        const c = document.createElement('div'); c.className = cls; c.textContent = txt; r.appendChild(c);   // 用 textContent，名字不會被當成網頁程式碼
+      }
+      list.appendChild(r);
+    });
+  }catch(_){ list.textContent = '排行榜連線失敗，請稍後再試'; }
+}
+document.querySelectorAll('.boardBtn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openBoard(); }));
+$('boardClose').addEventListener('click', () => $('board').classList.remove('on'));
+$('resumeBtn').addEventListener('click', resumeGame);
+function syncMusicBtns(){ document.querySelectorAll('.musicToggle').forEach(b => b.textContent = Music.muted ? '🔇 音樂：關' : '🔊 音樂：開'); }
+document.querySelectorAll('.musicToggle').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); audio(); Music.toggle(); syncMusicBtns(); }));
+syncMusicBtns();
+$('restartBtn').addEventListener('click', () => { $('pause').classList.remove('on'); startGame(); });
+$('homeBtn').addEventListener('click', goHome);
+$('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pauseGame(); });
+if (isTouch) $('pauseHint').style.display='none';
+// 切換分頁、視窗失焦時自動暫停
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+addEventListener('blur', pauseGame);
+addEventListener('keydown', e => { if (e.key==='Enter' && !e.isComposing){ if (e.target && e.target.tagName==='INPUT') e.target.blur(); if (state==='menu'||state==='over') startGame(); else if (state==='paused') resumeGame(); } });
+
+/* ================= 主迴圈 ================= */
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (state==='paused'){ renderer.render(scene, camera); return; }
+  if (state==='play'){
+    timeLeft -= dt;
+    const ti = Math.ceil(timeLeft);
+    if (timeLeft<=5 && ti!==lastTick && timeLeft>0){ lastTick=ti; sfxTick(); }
+    Music.setRate(timeLeft <= 10 ? 1.18 : 1);          // 最後 10 秒音樂加快
+    if (timeLeft<=0){ timeLeft=0; endGame(); }
+  }
+  updatePlayer(dt);
+  updateRope(dt);
+  for (let i=chickens.length-1;i>=0;i--){
+    const c = chickens[i];
+    updateChicken(c, dt);
+    if (c.dead){ chickens.splice(i,1); if (state==='play') spawnChicken(14); }
+  }
+  separateChickens();
+  updateTargetMarker();
+  if (state!=='play' && chickens.length<CHICKEN_COUNT) spawnChicken(6);
+  updateFeathers(dt);
+  updateCamera(dt);
+  updateHUD();
+  renderer.render(scene, camera);
+}
+for (let i=0;i<CHICKEN_COUNT;i++) spawnChicken(6);
+requestAnimationFrame(frame);
+
+window.__game = {player, chickens, get state(){return state;}, get avatar(){return avatar;}, startGame, endGame, buildCloudDog, portrait, closeup(){ camera.position.set(player.pos.x+Math.sin(player.face)*3, 2.4, player.pos.z+Math.cos(player.face)*3); camera.lookAt(player.pos.x,1.5,player.pos.z); renderer.render(scene,camera); }};
+})();
+</script>
+</body>
+</html>
