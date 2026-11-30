@@ -277,7 +277,7 @@ if (typeof THREE === 'undefined') { document.getElementById('loadErr').style.dis
 /* ================= 常數 ================= */
 const BX = 22, BZ = 15;            // 場地半寬 / 半深
 const GAME_TIME = 60;
-const CHICKEN_COUNT = 12;
+const CHICKEN_COUNT = 15;
 const LASSO_R = 9, LASSO_CD = 2.6;
 // 線上排行榜網址：部署 Cloudflare Worker 後，把網址貼在這裡（例如 https://bangji-leaderboard.xxx.workers.dev）
 // 測試時也可以在網址後面加 ?lb=伺服器網址 暫時指定
@@ -1009,21 +1009,37 @@ function buildChicken(type){
 }
 
 const chickens = [];
-function spawnPoint(minD){
-  for (let i=0;i<80;i++){
+// 出生點：先挑一批「離玩家夠遠、不在障礙物裡」的候選位置，再選離同種雞最遠的那一個，讓同種雞分散在整個場地
+function spawnPoint(minD, type){
+  const cands = [];
+  for (let tries=0; tries<200 && cands.length<16; tries++){
     const x = rand(-BX+2,BX-2), z = rand(-BZ+2,BZ-2);
     if (Math.hypot(x-player.pos.x, z-player.pos.z) < minD) continue;
-    if (insideObstacle(x,z,1.0)) continue;
-    return {x,z};
+    if (insideObstacle(x,z,0.8)) continue;
+    cands.push({x,z});
   }
-  return {x:0,z:-10};
+  if (!cands.length) return minD > 4 ? spawnPoint(minD-3, type) : {x:0,z:-10};   // 找不到就放寬距離再試
+  const others = chickens.filter(c => c.state !== 'caught');
+  const same = others.filter(c => c.type === type);
+  let best = cands[0], bestScore = -Infinity;
+  for (const p of cands){
+    const dSame = same.length ? Math.min(...same.map(c => Math.hypot(c.pos.x-p.x, c.pos.z-p.z))) : 30;
+    const dAny  = others.length ? Math.min(...others.map(c => Math.hypot(c.pos.x-p.x, c.pos.z-p.z))) : 30;
+    // 離同種雞「夠遠」(9 格) 就算合格，不再越遠越好，避免全被推到角落；再加上隨機，讓中央也有機會
+    const s = Math.min(dSame, 9) + Math.min(dAny, 4) * 0.5 + Math.random() * 3;
+    if (s > bestScore){ bestScore = s; best = p; }
+  }
+  return best;
 }
 function spawnChicken(minD=12){
   const r = Math.random();
-  const type = r<0.08 ? 'gold' : r<0.27 ? 'black' : 'white';
+  let type = r<0.15 ? 'gold' : r<0.40 ? 'black' : 'white';       // 金雞 15%、烏骨雞 25%、白雞 60%
+  // 保底：場上（還沒被綁的）缺哪一種雞，這一隻就一定生那一種，確保三種雞隨時都在
+  const missing = ['gold','black','white'].find(t => !chickens.some(c => c.type === t && c.state !== 'caught'));
+  if (missing) type = missing;
   const T = TYPES[type];
   const parts = buildChicken(type);
-  const p = spawnPoint(minD);
+  const p = spawnPoint(minD, type);
   parts.root.position.set(p.x,0,p.z);
   scene.add(parts.root);
   parts.alertRingMesh = parts.alert; delete parts.alert;
@@ -1485,6 +1501,7 @@ function floater(pos, text, color){
 function catchChicken(c, viaLasso){
   if (c.state==='caught') return;
   c.state = 'caught'; c.t = 0; c.ropeRing.visible = true; c.alert = 0; c.alertRingMesh.visible = false; c.vel.set(0,0,0);
+  if (state === 'play') spawnChicken(10);          // 綁到的當下立刻補一隻（離玩家至少 10 格），場上不會短暫少掉某種雞
   const pts = c.pts;                 // 白雞 1、烏骨雞 2、金雞 3，沒有其他加成
   score += pts;
   const gold = c.type==='gold';
@@ -1848,7 +1865,7 @@ function frame(now){
   for (let i=chickens.length-1;i>=0;i--){
     const c = chickens[i];
     updateChicken(c, dt);
-    if (c.dead){ chickens.splice(i,1); if (state==='play') spawnChicken(14); }
+    if (c.dead) chickens.splice(i,1);              // 新雞在綁到的當下就已經補上了
   }
   separateChickens();
   updateTargetMarker();
