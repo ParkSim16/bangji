@@ -22,14 +22,19 @@
   .hex::before{content:"";position:absolute;inset:4px;clip-path:inherit;background:linear-gradient(#9a4be8,#5b1fa0);z-index:-1}
   .bar{height:34px;flex:1;border:4px solid #14102e;background:#1b1b44;border-radius:4px;overflow:hidden;position:relative}
   .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(90deg,#2f7bff 0 22px,#2a6bea 22px 24px);transition:width .2s}
-  #timeBar i{background:repeating-linear-gradient(90deg,#ff3b57 0 22px,#e22b47 22px 24px);left:auto;right:0}
+  /* 秒數條顏色由程式依剩餘時間設定（--tc 主色、--tc2 分隔線色），藍 → 黃 → 紅 */
+  #timeBar i{--tc:#2f7bff;--tc2:#2a6bea;background:repeating-linear-gradient(90deg,var(--tc) 0 22px,var(--tc2) 22px 24px);left:auto;right:0;transition:width .2s}
   #timeBar{transform:scaleX(1)}
   .topRow{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:70px}
-  .side{display:flex;align-items:center;flex:1;max-width:380px}
-  .side.l .bar{margin-left:-8px}
+  /* 兩側各自最多到「畫面一半再扣掉暫停鍵的位置」，不管螢幕多窄都跟暫停鍵保持距離 */
+  .side{display:flex;align-items:center;flex:1;max-width:min(380px, calc(50% - 46px))}
   .side.r{flex-direction:row-reverse}
-  .side.r .bar{margin-right:-8px}
-  #goalTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .badge{flex:none;width:48px;height:48px;border-radius:50%;border:3px solid #1b1236;background:radial-gradient(circle at 50% 40%,#b07af0,#4a1f8a);
+         box-shadow:0 3px 0 #1b1236,0 5px 10px #0005;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative;z-index:2}
+  .badge img{width:100%;height:100%;object-fit:cover}
+  .timeBadge{--tc:#2f7bff;--tcl:#7fb0ff;background:radial-gradient(circle at 50% 40%,var(--tcl),var(--tc))}
+  .num{flex:none;min-width:42px;font-size:26px;text-align:center;margin:0 6px;white-space:nowrap}
+  .num .unit{font-size:1em;margin-left:3px}
   #timeNum.danger{animation:pulse .5s infinite alternate;color:#ff8b8b}
   @keyframes pulse{to{transform:scale(1.35)}}
   #combo{position:absolute;top:84px;left:50%;transform:translateX(-50%);text-align:center;font-size:34px;opacity:0;transition:opacity .2s}
@@ -118,13 +123,26 @@
   @media (orientation:portrait) and (pointer:coarse){ #rotate{display:flex} }
   /* 安全區（瀏海、圓角） */
   .topRow{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
-  .overlay{overflow-y:auto;justify-content:safe center}
+  /* 手機：讓網頁比螢幕高一點、可以往上滑，瀏覽器就會把網址列／分頁列收起來（遊戲畫面是固定的，不受影響） */
+  html.touch, html.touch body{height:auto;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+  html.touch body{min-height:calc(100vh + 90px)}
+  #swipeHint{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:13;display:none;
+    padding:7px 16px;border-radius:999px;background:#1b1236dd;border:2px solid #ffffff55;font-size:15px;pointer-events:none;white-space:nowrap}
+  #swipeHint b{display:inline-block;animation:swipeUp 1.2s ease-in-out infinite}
+  @keyframes swipeUp{0%,100%{transform:translateY(3px)}50%{transform:translateY(-5px)}}
+  html.canSwipe #swipeHint{display:block}
+  html.canSwipe #hud.on ~ #swipeHint{display:none}     /* 遊戲中不顯示，免得擋到時間 */
+  /* 內容放得下時置中、放不下時從頂端開始排並可捲動（用上下兩個彈性空白，所有瀏覽器都支援） */
+  .overlay{overflow-y:auto;justify-content:flex-start}
+  .overlay::before,.overlay::after{content:"";flex:1 1 0;min-height:0}
   /* 橫向手機：畫面矮，全部縮小 */
   @media (max-height:520px){
     .hex{width:42px;height:47px;font-size:20px}
     .bar{height:26px;border-width:3px}
-    #goalTxt{font-size:12px}
     .topRow{top:6px;gap:60px}
+    .side{max-width:min(380px, calc(50% - 38px))}
+    .badge{width:38px;height:38px;border-width:2px}
+    .num{min-width:34px;font-size:20px;margin:0 4px}
     #pauseBtn{top:8px;width:42px;height:42px}
     #pauseBtn i{height:17px;width:6px}
     #combo{top:60px;font-size:24px}
@@ -143,8 +161,18 @@
   }
   /* 橫向手機的主選單：左邊說明、右邊名稱＋角色＋開始 */
   @media (max-height:520px) and (min-aspect-ratio:4/3){
-    #menu.on{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:"t t" "c n" "c ch" "c b";
-             align-content:center;justify-content:center;column-gap:22px;row-gap:8px}
+    #menu.on{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:". ." "t t" "c n" "c ch" "c b" ". .";
+             grid-template-rows:minmax(0,1fr) auto auto auto auto minmax(0,1fr);justify-content:center;column-gap:22px;row-gap:8px}
+    /* 暫停選單：矮畫面改成「大按鈕＋兩欄小按鈕」 */
+    #pause.on{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:12px;row-gap:6px;
+              grid-template-areas:". ." "h h" "i i" "r r" "a b" "c d" "t t" ". .";
+              grid-template-rows:minmax(0,1fr) auto auto auto auto auto auto minmax(0,1fr)}
+    #pause h2{grid-area:h;justify-self:center;font-size:30px;margin:0}
+    #pauseInfo{grid-area:i;justify-self:center;margin:0}
+    #resumeBtn{grid-area:r;justify-self:center}
+    #restartBtn{grid-area:a} #homeBtn{grid-area:b} #pause .musicToggle{grid-area:c} #fsToggle{grid-area:d}
+    #pause .btn.sm{margin-top:0;width:100%}
+    #pauseHint{grid-area:t;justify-self:center;margin-top:4px !important}
     #menu h1{grid-area:t;justify-self:center;font-size:44px}
     #menu .sub{display:none}
     #menu .card{grid-area:c;align-self:center;margin:0}
@@ -162,11 +190,12 @@
 <div id="hud">
   <div class="topRow">
     <div class="side l">
-      <div class="hex txt" id="score">0</div>
-      <div class="bar"><i id="goalFill"></i><div id="goalTxt" class="txt">分數</div></div>
+      <div class="badge"><img class="chk" data-type="white" alt="分數"></div>
+      <div class="num txt"><span id="score">0</span><small class="unit">分</small></div>
     </div>
     <div class="side r">
-      <div class="hex txt" id="timeNum">60</div>
+      <div class="badge timeBadge" aria-label="時間"><svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M12 13.5l2.6 2M10 3h4M12 3v3M18.5 6.5l1.4-1.4"/></svg></div>
+      <div class="num txt"><span id="timeNum">60</span><small class="unit">秒</small></div>
       <div class="bar" id="timeBar"><i id="timeFill" style="width:100%"></i></div>
     </div>
   </div>
@@ -207,7 +236,6 @@
   <div class="sub txt" style="margin:0" id="overHead">時間到！你一共綁了</div>
   <div id="final" class="txt">0</div>
   <div class="sub txt" style="margin:0">分</div>
-  <div class="sub txt" id="bestTxt"></div>
   <div class="sub txt" id="worldRank"></div>
   <button class="btn" id="againBtn">再來一局</button>
   <div>
@@ -232,6 +260,8 @@
   <button class="btn sm" id="fsToggle">⛶ 全螢幕：開</button>
   <div class="sub txt" style="margin-top:16px;font-size:14px;opacity:.85" id="pauseHint">按 P 繼續</div>
 </div>
+
+<div id="swipeHint" class="txt"><b>☝</b> 往上滑一下，畫面更大</div>
 
 <div id="rotate"><div class="ph"></div><div class="txt">請把手機轉成橫向來玩 🐔</div><small style="opacity:.75;font-size:14px">（建議關閉手機的「自動旋轉鎖定」）</small></div>
 
@@ -1261,6 +1291,16 @@ az.addEventListener('pointerup', aimUp); az.addEventListener('pointercancel', ai
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 if (isTouch){ document.body.classList.add('touch'); $('hint').style.display='none'; $('lassoLbl').textContent='右半邊拖曳'; }
 
+/* ---------- 手機：往上滑收起網址列 ---------- */
+// 網頁沒辦法自己藏網址列，但玩家往上滑時瀏覽器會自動收起來；從主畫面開啟（standalone）或已全螢幕時就不需要
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+if (isTouch && !standalone){
+  document.documentElement.classList.add('touch', 'canSwipe');
+  const swiped = () => { if (scrollY > 20) document.documentElement.classList.remove('canSwipe'); };
+  addEventListener('scroll', swiped, {passive:true});
+  addEventListener('touchend', () => setTimeout(swiped, 300), {passive:true});
+}
+
 /* ---------- 手機：全螢幕 + 鎖定橫向 ---------- */
 // 瀏覽器規定全螢幕一定要由使用者的點擊觸發，所以在「進網頁後第一次碰螢幕」時自動進入
 const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -1636,18 +1676,33 @@ function updateCamera(dt){
   sun.position.set(player.pos.x+10, 22, player.pos.z+8); sun.target.position.set(player.pos.x,0,player.pos.z);
 }
 
-const hud = {score:$('score'), goalFill:$('goalFill'),timeNum:$('timeNum'), timeFill:$('timeFill'), tag:$('tag'), cd:$('lassoCd'), goalTxt:$('goalTxt')};
+const hud = {score:$('score'), timeNum:$('timeNum'), timeFill:$('timeFill'), tag:$('tag'), cd:$('lassoCd')};
 const tv = new THREE.Vector3();
+// 剩餘時間比例 f：1＝藍、0.5＝黃、0＝紅，中間平滑漸變；秒數條和碼錶徽章同步變色
+// 用色相漸變（紅 -8° → 黃 48° → 藍 220°），中間經過清爽的青綠，不會變成灰濁色
+const TIME_HSL = [[-8, 96, 58], [46, 100, 52], [218, 100, 59]];   // 紅、黃、藍：色相、飽和、亮度
+const timeBadgeEl = document.querySelector('.timeBadge');
+let lastTimeCol = '';
+function setTimeColor(f){
+  const s = f * 2, i = Math.min(1, Math.floor(s)), k = s - i;     // 0~1 紅→黃、1~2 黃→藍
+  const a = TIME_HSL[i], b = TIME_HSL[i+1];
+  const [h, sat, l] = a.map((v,j) => v + (b[j]-v)*k);
+  const key = Math.round(h) + ',' + Math.round(l);
+  if (key === lastTimeCol) return;
+  lastTimeCol = key;
+  const hsl = (dl) => `hsl(${(h+360)%360} ${sat}% ${Math.max(0, Math.min(100, l+dl))}%)`;
+  hud.timeFill.style.setProperty('--tc', hsl(0));
+  hud.timeFill.style.setProperty('--tc2', hsl(-7));
+  timeBadgeEl.style.setProperty('--tc', hsl(-8));
+  timeBadgeEl.style.setProperty('--tcl', hsl(14));
+}
 function updateHUD(){
   hud.score.textContent = score;
-  // 左上：分數條，跟自己的最高紀錄比
-  hud.goalFill.style.width = (best>0 ? Math.min(100, score/best*100) : 0)+'%';
-  const gt = best>0 ? (score>best ? '🎉 新紀錄！' : `最高紀錄 ${best} 分`) : '分數';
-  if (hud.goalTxt.textContent !== gt) hud.goalTxt.textContent = gt;
   const t = Math.max(0, Math.ceil(timeLeft));
   hud.timeNum.textContent = t;
   hud.timeNum.classList.toggle('danger', timeLeft<=10 && state==='play');
   hud.timeFill.style.width = clamp(timeLeft/GAME_TIME*100,0,100)+'%';
+  setTimeColor(clamp(timeLeft/GAME_TIME, 0, 1));
   const p = player.cd>0 ? (player.cd/LASSO_CD*100) : 0;
   hud.cd.style.setProperty('--p', Math.min(100,p)+'%');
   lassoBtn.classList.toggle('cool', player.cd>0);
@@ -1676,9 +1731,6 @@ function endGame(){
   $('hud').classList.remove('on'); jb.style.display='none'; joy.on=false;
   $('final').textContent = score;
   $('overHead').textContent = `時間到！${playerName()} 的分數`;
-  const isNew = score>best && score>0;
-  if (score>best){ best=score; try{ localStorage.setItem('bangjiBest', best); }catch(_){} }
-  $('bestTxt').textContent = isNew ? '🎉 新紀錄！' : '最高紀錄：'+best+' 分';
   $('over').classList.add('on');
   submitScore(score);
 }
@@ -1807,7 +1859,7 @@ function frame(now){
   renderer.render(scene, camera);
 }
 // 遊戲說明裡的雞小圖：直接用遊戲中的雞模型拍照
-document.querySelectorAll('.card.rules .chk').forEach(img => {
+document.querySelectorAll('img.chk').forEach(img => {      // 遊戲說明＋左上角分數徽章
   const parts = buildChicken(img.dataset.type);
   parts.root.rotation.y = 0.5;
   portrait(parts.root, img, {close:true});
@@ -1815,7 +1867,7 @@ document.querySelectorAll('.card.rules .chk').forEach(img => {
 for (let i=0;i<CHICKEN_COUNT;i++) spawnChicken(6);
 requestAnimationFrame(frame);
 
-window.__game = {player, chickens, get state(){return state;}, get avatar(){return avatar;}, startGame, endGame, buildCloudDog, portrait, closeup(){ camera.position.set(player.pos.x+Math.sin(player.face)*3, 2.4, player.pos.z+Math.cos(player.face)*3); camera.lookAt(player.pos.x,1.5,player.pos.z); renderer.render(scene,camera); }};
+window.__game = {player, chickens, get state(){return state;}, get avatar(){return avatar;}, startGame, endGame, buildCloudDog, portrait, setTimeColor, closeup(){ camera.position.set(player.pos.x+Math.sin(player.face)*3, 2.4, player.pos.z+Math.cos(player.face)*3); camera.lookAt(player.pos.x,1.5,player.pos.z); renderer.render(scene,camera); }};
 })();
 </script>
 </body>
